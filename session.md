@@ -200,7 +200,7 @@ The browser store (`lib/wallet/store.ts`, `localStorage["vt-demo-db-v1"]`) and t
 - **Sign-in is email + password** through Neon Auth (Managed Better Auth). `src/lib/server/auth.ts` creates the server instance, `src/app/api/auth/[...path]/route.ts` proxies every auth call, `src/lib/auth/client.ts` is the browser client. Sessions are an HttpOnly cookie. `proxy.ts` sends signed-out visits to `/auth/login`.
 - A `members` row is created once by `POST /api/profile` (username, phone, 4-digit secret code) after sign-up, keyed by `auth_user_id`.
 - **Money** is whole pesewas. A package stores what the member pays (`amount`) and the total deposit value (`credit_amount`, at least `amount`). The deposit route reads the package on the server, never trusts a credit sent by the browser, and snapshots the split on the request: `amount` = paid, `credit` = package value, `bonus` = `promo_credit` = `credit - amount`. The database check `deposit_credit_split` (`db/migrations/0007_package_credit.sql`) holds that arithmetic on every new or changed request. The 1:1 rules `no_deposit_bonus`, `credit_matches_bonus` and `credit_is_amount` are dropped.
-- **Approval** runs `approve_request`, which locks the request row and refuses one that is not pending, so a second click credits nothing. A deposit adds `amount` to `members.balance` (withdrawable) and `promo_credit` to `members.promo_balance` (not withdrawable). A withdrawal approval pays out the held amount; a rejection returns it.
+- **Approval** runs `approve_request`, which locks the request row and refuses one that is not pending, so a second click credits nothing. A deposit adds `amount` to `members.balance` (withdrawable) and `promo_credit` to `members.promo_balance` (not withdrawable). A withdrawal approval pays out the held amount; a rejection returns it. Until `0008_fix_withdrawal_approval.sql` (2026-12-15), approval also added the amount back to `balance`.
 - `settings.deposit_multiplier` and `settings.promotion_enabled` remain only for older builds and are not read by the deposit flow.
 - Only an admin can change the rate: `PUT /api/admin/settings` validates it, saves the settings row and the `audit_log` entry in one statement, and non-admins get 404. The deposit route reads the saved rate on the server; the browser never sends a rate or a credit.
 - **Balance changes only through SQL functions**: `approve_request`, `reject_request`, `adjust_wallet` (manual credit or debit, one per idempotency key), `create_withdrawal` (takes a `for update` row lock, so a second approval cannot pay twice).
@@ -293,6 +293,8 @@ The history therefore says little about how the code evolved. The filler commits
 | Locked deposit block (2026-12-14) | The member package cards now show "You pay" and "You receive" only. The ratio line and the "withdrawable + promo" line are gone from the card, and the success panel says "On approval, you receive GH₵ X." `npm run protect` reports "protected deposit block unchanged"; a one-letter edit made it exit 1, and restoring the block made it pass again. `npx tsc --noEmit` exit 0, `npm run lint` exit 0, `npm run build` succeeds and runs the guard first. In Chrome at 1280 px the four cards read "You pay GH₵ 250.00 / You receive GH₵ 2,500.00" and so on. The submitted-deposit message was not seen in the browser. The temporary member from the check was removed (members back to 6) |
 
 ## 9. Known issues
+
+**Past withdrawals to correct (2026-12-15):** before `0008_fix_withdrawal_approval.sql`, every approved withdrawal was also credited back to the member. The function is fixed; affected balances are not. The query that lists them is in that file.
 
 In order of importance. Earlier fixed issues (Tailwind not compiled, broken characters, `.env.example` ignored by git) are described in the log.
 
@@ -1340,3 +1342,31 @@ Newest entries go at the bottom.
 **Checks:** `npm ls`, `tsc --noEmit`, `npm run lint`, `npm run build` and the protected block check passed. Against the production build in Chrome: 53 of 53 interaction checks (links, redirects, refresh, forms' validation, theme, mobile menu, signed-out access, assets); no write reached the server. With mocked API answers: all 16 admin sections and 5 member screens at 375, 768 and 1280 px in light and dark (126 loads), no overflow and no console errors. Signed-out pages log the browser's own line for the expected 401 from `/api/me`.
 
 **Left open:** Sign-up, sign-in, deposits, withdrawals and admin actions were not exercised, because the only database is production. The app has no password recovery. The SQL file was not run against any database.
+
+### 2026-12-15: Testing on a separate Neon branch
+
+**Request:** "Yes, test them": sign-up, deposits and withdrawals on a test branch, leaving production untouched.
+
+**Done:**
+- Created the schema-only branch `zytrix-test-20261215` (`br-shy-wind-bebfsmq7`, expires 2026-12-17) with no member data, enabled Neon Auth and a private `deposit-screenshots` bucket on it, and seeded 4 packages and the settings row.
+- Built an isolated copy of the app in the scratch folder, pointed only at that branch, and served it on port 3212.
+- Money rules checked in SQL inside a rolled-back transaction: 16 passed, 2 failed. Both failures come from the withdrawal approval bug (Known issues). With the proposed fix applied in the same kind of transaction, 18 of 18 passed.
+- Sign-up and sign-in tests were not run by the agent, because they create accounts on the hosted auth service. `run-tests.cjs` in the scratch copy runs `e2e.mjs` and `admin-e2e.mjs` for the owner to start.
+
+**Files changed:** `db/optional/fix_withdrawal_approval.sql` (new, proposal only), `session.md`. No app code changed and nothing applied to production.
+
+**Left open:** Fix not applied or committed. Account-based tests waiting on the owner. The older branch `e2e-package-credit` still holds a copy of production data with no expiry.
+
+### 2026-12-15: Withdrawal approval fix applied to production
+
+**Request:** "Yes, apply and push".
+
+**Done:**
+- Moved the fix to `db/migrations/0008_fix_withdrawal_approval.sql`.
+- Applied it to the test branch (18 of 18 money checks passed), then to `production`, in one transaction that runs only this file and records it in `schema_migrations`. The production function matched the tested one before the change, and no longer adds the amount back after it. 0001 to 0008 are recorded. No member rows were read or changed.
+- Added a withdrawal approval check to `scripts/e2e.mjs`. It has not been run yet.
+
+**Files changed:** `db/migrations/0008_fix_withdrawal_approval.sql` (new), `scripts/e2e.mjs`, `session.md`.
+
+**Left open:** Correct balances for withdrawals approved before today. Account-based tests (`e2e.mjs`, `admin-e2e.mjs`) still waiting on the owner. `e2e-package-credit` branch still holds a copy of production data.
+

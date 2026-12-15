@@ -313,6 +313,20 @@ check("db: reject works", refunded.res.ok, `status ${refunded.res.status}`);
 me = await loadMember();
 check("db: rejected withdrawal is refunded", me.member.balance === expectedBalance && me.member.promoBalance === expectedPromo);
 
+// An approved withdrawal pays out the held money, so nothing returns to the wallet.
+const payout = await member.json("/api/withdrawals", "POST", { amount: 10000, phone: memberPhone, network: "MTN Mobile Money", pin });
+const payoutBody = await payout.json();
+check("db: second withdrawal request created", payout.ok, `status ${payout.status} ${payoutBody?.error ?? ""}`);
+const paidOut = await decide(payoutBody.id, "approved", "e2e payout");
+check("db: withdrawal approval works", paidOut.res.ok, `status ${paidOut.res.status}`);
+expectedBalance -= 10000;
+me = await loadMember();
+check(
+  "wallet: an approved withdrawal is not credited back",
+  me.member.balance === expectedBalance && me.member.promoBalance === expectedPromo,
+  `balance ${me.member.balance}, promo ${me.member.promoBalance}`,
+);
+
 /* ---------- 13. tickets, settings, packages ---------- */
 const ticketRes = await member.json("/api/tickets", "POST", { subject: "e2e subject", message: "This ticket comes from the end-to-end check." });
 check("db: ticket saved", ticketRes.ok, `status ${ticketRes.status}`);
