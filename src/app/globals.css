@@ -45,6 +45,17 @@
   --on-secondary: #111111;
 }
 
+/* A band that stays black in both themes. Utilities inside it read these values. */
+.zt-ink {
+  --background: #0b0b0b;
+  --surface: #151515;
+  --text: #f6f6f2;
+  --text-muted: #a8a8a0;
+  --border: #2a2a27;
+  --secondary: #f5b800;
+  color: var(--text);
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);

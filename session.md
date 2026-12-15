@@ -1380,3 +1380,37 @@ Newest entries go at the bottom.
 
 **Left open:** Account-based tests (`e2e.mjs`, `admin-e2e.mjs`) still waiting on the owner.
 
+
+### 2026-12-15: Looked for the results of the account tests
+
+**Request:** "I ran all the tests, check the results".
+
+**Done:** Found no result. The scratch copy held no `e2e.mjs.log` or `admin-e2e.mjs.log`, no Terminal panel shell was open, and the test branch had no sign-in accounts, members or audit rows, so neither script had reached it. Production was not read. The test server on port 3212 was still answering and the test branch allows localhost sign-in. The scratch runner now shows output as it runs.
+
+**Files changed:** `session.md` (not committed).
+
+**Left open:** `e2e.mjs` and `admin-e2e.mjs` still have no result.
+
+### 2026-12-15: Second look for the account test run
+
+**Request:** The owner said the tests were run "with your command".
+
+**Done:** Still no result files and no accounts on the test branch. A Terminal panel shell (`check test files`) sees the runner and Node, and the test server reaches the auth service. Why the run left no trace is unknown. Asked for a rerun in that tab, so the output can be read.
+
+**Files changed:** `session.md` (not committed).
+
+**Left open:** `e2e.mjs` and `admin-e2e.mjs` still have no result.
+
+### 2026-12-15: New landing page layout
+
+**Request:** A screenshot of the deployed home page with "change this UI and make it different".
+
+**Done:** Rebuilt `components/landing/landing-page.tsx`: black header and hero with a decorative wallet card (no figures), gold trust band, numbered step list, "Inside your wallet" grid, closing call to action and black footer. Same links, admin-editable text and demo notice. The first trust line now says the secret code is used on money requests, not for sign-in. Added `.zt-ink` to `globals.css` for bands that stay black in both themes. Other pages are unchanged.
+
+**Files changed:** `src/components/landing/landing-page.tsx`, `src/app/globals.css`, `session.md`.
+
+**Checks:** `npm run build` (protected block unchanged) and `npm run lint` passed. In Chrome at 360, 375, 768 and 1280 px, light and dark: no overflow and no console errors.
+
+**Then, on "Yes, do both":** added `https://zytrixtoken.vercel.app` to the trusted domains of the `production` sign-in service (the old `veltrixtoken-tau.vercel.app` is still listed), and committed and pushed this work to `main`.
+
+**Left open:** `globals.css` sets `border-color` on every element outside Tailwind's layers, so coloured `border-*` classes do not apply anywhere; the landing page uses rings instead.
