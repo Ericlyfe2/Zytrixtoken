@@ -2,16 +2,15 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { Menu, X, Moon, Sun } from "lucide-react";
+import { Menu, X } from "lucide-react";
 import { siteConfig } from "@/lib/site";
 import { BrandLogo } from "@/components/app/brand";
-import { useTheme } from "./theme-provider";
+import { ThemeToggle } from "./theme-toggle";
 import { cn } from "@/lib/utils";
 
 export function SiteHeader() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
-  const { theme, toggle, mounted } = useTheme();
   return (
     <header className="sticky top-0 z-50 border-b border-border/70 bg-background/85 backdrop-blur-xl">
       <div className="container-shell flex h-20 items-center justify-between gap-4">
@@ -23,14 +22,12 @@ export function SiteHeader() {
           })}
         </nav>
         <div className="hidden items-center gap-3 lg:flex">
-          <button onClick={toggle} aria-label="Toggle theme" className="grid h-11 w-11 place-items-center rounded-full border border-border bg-surface text-text-muted hover:text-secondary hover:border-primary/30 transition">
-            {mounted && theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
-          </button>
+          <ThemeToggle className="rounded-full" />
           <Link href="/auth/login" className="rounded-full px-4 py-2 text-sm font-medium text-text-muted hover:text-secondary">Sign in</Link>
           <Link href="/auth/register" className="rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-on-primary hover:bg-primary-deep transition shadow-[0_10px_24px_rgba(245,184,0,0.25)]">Get started</Link>
         </div>
         <div className="flex items-center gap-2 lg:hidden">
-          <button onClick={toggle} aria-label="Toggle theme" className="grid h-10 w-10 place-items-center rounded-full border border-border bg-surface text-text-muted">{mounted && theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}</button>
+          <ThemeToggle className="h-10 w-10 rounded-full" />
           <button onClick={() => setOpen((v) => !v)} aria-label="Toggle menu" aria-expanded={open} className="grid h-10 w-10 place-items-center rounded-full border border-border bg-surface text-text">{open ? <X size={20} /> : <Menu size={20} />}</button>
         </div>
       </div>

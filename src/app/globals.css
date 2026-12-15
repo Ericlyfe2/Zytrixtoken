@@ -25,6 +25,7 @@
   --shadow: 0 10px 30px rgba(17, 17, 17, 0.06);
   --radius: 1rem;
   --on-secondary: #ffffff;
+  color-scheme: light;
 }
 
 :root.dark {
@@ -43,9 +44,11 @@
   --ring: rgba(245, 184, 0, 0.5);
   --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
   --on-secondary: #111111;
+  /* Dropdowns, date pickers, scrollbars and autofill follow the theme too. */
+  color-scheme: dark;
 }
 
-/* A band that stays black in both themes. Utilities inside it read these values. */
+/* A block that stays black in both themes. Utilities inside it read these values. */
 .zt-ink {
   --background: #0b0b0b;
   --surface: #151515;
@@ -54,6 +57,7 @@
   --border: #2a2a27;
   --secondary: #f5b800;
   color: var(--text);
+  color-scheme: dark;
 }
 
 @theme inline {
@@ -136,6 +140,18 @@ body {
 /* Page entrance and dropdown/popover entrance. */
 .zt-enter{animation:ztFadeUp .38s cubic-bezier(.2,.8,.2,1) both}
 .zt-pop{animation:ztPop .16s ease-out both;transform-origin:top right}
+/* Light/dark switch: the new theme spreads out from the pressed button. */
+.theme-switching::view-transition-old(root),
+.theme-switching::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+.theme-switching::view-transition-new(root) { animation: ztThemeReveal .6s cubic-bezier(.4,0,.2,1) both; }
+@keyframes ztThemeReveal {
+  from { clip-path: circle(0 at var(--theme-x, 100%) var(--theme-y, 0px)); }
+  to { clip-path: circle(150vmax at var(--theme-x, 100%) var(--theme-y, 0px)); }
+}
+/* The same switch in browsers without view transitions. */
+.theme-fade, .theme-fade * { transition: background-color .35s ease, color .35s ease, border-color .35s ease, fill .35s ease, box-shadow .35s ease !important; }
+@keyframes ztTurn { from { opacity: 0; transform: rotate(-90deg) scale(.6); } to { opacity: 1; transform: none; } }
+.zt-turn{display:grid;animation:ztTurn .45s cubic-bezier(.2,.8,.2,1) both}
 .shimmer-text{background:linear-gradient(90deg,var(--text) 0%,var(--primary) 45%,var(--text) 75%);background-size:200% auto;color:transparent;-webkit-background-clip:text;background-clip:text;animation:shimmerWave 6s ease-in-out infinite}
 .dark .shimmer-text{background:linear-gradient(90deg,#f6f6f2 0%,#f5b800 45%,#f6f6f2 75%);background-size:200% auto;color:transparent;-webkit-background-clip:text;background-clip:text}
 .crimson-glow-hover{transition:all .3s cubic-bezier(.2,.8,.2,1)}

@@ -12,7 +12,10 @@ export function ThemeToggle({ className }: { className?: string }) {
       aria-label="Switch between light and dark theme"
       className={cn("grid h-11 w-11 place-items-center rounded-xl border border-border bg-surface text-text-muted transition hover:border-primary/40 hover:text-secondary", className)}
     >
-      {mounted && theme === "light" ? <Moon size={18} /> : <Sun size={18} />}
+      {/* The key restarts the turn animation on every switch. */}
+      <span key={mounted ? theme : "server"} className={mounted ? "zt-turn" : undefined}>
+        {mounted && theme === "light" ? <Moon size={18} /> : <Sun size={18} />}
+      </span>
     </button>
   );
 }

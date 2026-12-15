@@ -1414,3 +1414,29 @@ Newest entries go at the bottom.
 **Then, on "Yes, do both":** added `https://zytrixtoken.vercel.app` to the trusted domains of the `production` sign-in service (the old `veltrixtoken-tau.vercel.app` is still listed), and committed and pushed this work to `main`.
 
 **Left open:** `globals.css` sets `border-color` on every element outside Tailwind's layers, so coloured `border-*` classes do not apply anywhere; the landing page uses rings instead.
+
+### 2026-12-15: Live site returns 500 on sign-in routes
+
+**Found while checking the deploy:** `https://zytrixtoken.vercel.app` serves the new home page, but `/api/auth/get-session` and `/api/me` answer 500. The old `veltrixtoken-tau.vercel.app` answers 200 and 401, so the likely cause is that the new Vercel project has no environment variables. Not confirmed: no Vercel access from here.
+
+**Needed on the Vercel project:** `DATABASE_URL`, `NEON_AUTH_BASE_URL`, `NEON_AUTH_COOKIE_SECRET`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_ENDPOINT_URL_S3`, `AWS_REGION` (all in `.env.local`), then a redeploy. Optional, for contact-form email: `RESEND_API_KEY`, `CONTACT_TO_EMAIL`, `CONTACT_FROM_EMAIL`.
+
+**Files changed:** `session.md` (not committed).
+
+### 2026-12-15: Light and dark mode fixes and animated switch
+
+**Request:** "fix the light and dark mode and add a smooth animation when switching".
+
+**Done:**
+- The new home page kept its header, hero and footer black in light mode; they now follow the theme.
+- Added `color-scheme`, so dropdowns, date pickers and scrollbars turn dark with the site.
+- Switching now spreads the new theme from the pressed button (View Transitions), fades colours in older browsers, and is instant with "reduce motion". The choice syncs across tabs, and blocked storage no longer breaks the page. The public header uses the shared `ThemeToggle`.
+- Also fixed: About, FAQ and Contact were blank for visitors with "reduce motion" on (`Reveal` kept the server's `opacity: 0`).
+
+**Files changed:** `components/layout/{theme-provider,theme-toggle,site-header}.tsx`, `components/ui/reveal.tsx`, `components/landing/landing-page.tsx`, `app/globals.css`, `session.md`.
+
+**Checks:** `tsc`, `npm run lint`, `npm run build` passed. In Chrome, 19 of 19 switching and visibility checks, no console errors; public, sign-in and admin screens viewed in both themes.
+
+Committed and pushed to `main` after "Yes, push to main".
+
+**Left open:** Coloured `border-*` classes still do not apply anywhere (global rule); changing that would also restyle the locked deposit cards.

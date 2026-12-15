@@ -35,7 +35,7 @@ export function LandingPage({ content }: { content: SiteContent }) {
         </p>
       ) : null}
 
-      <header className="zt-ink sticky top-0 z-40 border-b border-border bg-background">
+      <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur-xl">
         <div className="mx-auto flex h-[4.5rem] w-full max-w-6xl items-center justify-between gap-3 px-4">
           <BrandLogo />
           <nav aria-label="Main" className="hidden items-center gap-8 text-sm font-medium text-text-muted md:flex">
@@ -53,7 +53,7 @@ export function LandingPage({ content }: { content: SiteContent }) {
       </header>
 
       <main>
-        <section className="zt-ink relative overflow-hidden bg-background">
+        <section className="relative overflow-hidden border-b border-border bg-background">
           <div aria-hidden="true" className="bg-grid pointer-events-none absolute inset-0 [mask-image:radial-gradient(ellipse_at_75%_30%,black,transparent_70%)]" />
           <div aria-hidden="true" className="pointer-events-none absolute -right-32 -top-32 h-[34rem] w-[34rem] rounded-full bg-primary/15 blur-[120px]" />
 
@@ -78,7 +78,7 @@ export function LandingPage({ content }: { content: SiteContent }) {
                 <Link href="/auth/register" className={goldButton}>
                   Create an account <ArrowRight size={18} aria-hidden="true" />
                 </Link>
-                <Link href="/auth/login" className="inline-flex items-center justify-center gap-2 rounded-full px-7 py-4 text-base font-semibold text-text ring-1 ring-inset ring-white/25 transition hover:ring-primary">
+                <Link href="/auth/login" className="inline-flex items-center justify-center gap-2 rounded-full px-7 py-4 text-base font-semibold text-text ring-1 ring-inset ring-text/20 transition hover:ring-primary">
                   <Lock size={17} aria-hidden="true" /> Member sign in
                 </Link>
               </div>
@@ -86,7 +86,7 @@ export function LandingPage({ content }: { content: SiteContent }) {
 
             {/* Decorative wallet cards. They show the brand only: no balances or other figures. */}
             <div aria-hidden="true" className="relative mx-auto h-64 w-full max-w-[21rem] sm:h-72 sm:max-w-sm">
-              <div className="absolute inset-x-6 top-2 h-52 rotate-[8deg] rounded-3xl border border-border bg-surface sm:h-56" />
+              <div className="absolute inset-x-6 top-2 h-52 rotate-[8deg] rounded-3xl bg-[#151515] ring-1 ring-white/10 sm:h-56" />
               <div className="animate-float absolute inset-x-0 top-8">
                 <div className="flex h-52 -rotate-[5deg] flex-col justify-between rounded-3xl bg-gradient-to-br from-primary-accent via-primary to-[#b98200] p-6 text-on-primary shadow-[0_40px_80px_-20px_rgba(245,184,0,0.45)] sm:h-56">
                   <div className="flex items-start justify-between">
@@ -179,7 +179,7 @@ export function LandingPage({ content }: { content: SiteContent }) {
         </section>
       </main>
 
-      <footer className="zt-ink border-t border-border bg-background">
+      <footer className="border-t border-border bg-surface-muted">
         <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-12 text-sm text-text-muted">
           <BrandLogo />
           <nav aria-label="Footer" className="flex flex-wrap gap-x-6 gap-y-2 font-medium">
