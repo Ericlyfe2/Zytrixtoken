@@ -294,7 +294,7 @@ The history therefore says little about how the code evolved. The filler commits
 
 ## 9. Known issues
 
-**Past withdrawals to correct (2026-12-15):** before `0008_fix_withdrawal_approval.sql`, every approved withdrawal was also credited back to the member. The function is fixed; affected balances are not. The query that lists them is in that file.
+**Withdrawal approval bug (fixed 2026-12-15):** before `0008_fix_withdrawal_approval.sql`, an approved withdrawal was also credited back to the member. Checked the same day: `production` held no approved withdrawals, so no balance needs correcting.
 
 In order of importance. Earlier fixed issues (Tailwind not compiled, broken characters, `.env.example` ignored by git) are described in the log.
 
@@ -1369,4 +1369,14 @@ Newest entries go at the bottom.
 **Files changed:** `db/migrations/0008_fix_withdrawal_approval.sql` (new), `scripts/e2e.mjs`, `session.md`.
 
 **Left open:** Correct balances for withdrawals approved before today. Account-based tests (`e2e.mjs`, `admin-e2e.mjs`) still waiting on the owner. `e2e-package-credit` branch still holds a copy of production data.
+
+### 2026-12-15: Checked production for withdrawals affected by the approval bug
+
+**Request:** "Yes, list them".
+
+**Done:** Ran one query in a read-only transaction on `production` for approved withdrawals. It returned none, so no balances need correcting. Nothing was changed in the database.
+
+**Files changed:** `session.md`. Committed and pushed to `main` at the owner's request ("commit and push all").
+
+**Left open:** Account-based tests (`e2e.mjs`, `admin-e2e.mjs`) still waiting on the owner.
 
