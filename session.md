@@ -104,6 +104,7 @@ veltrixtoken-site/
 ├── .env.example           Sample variables (tracked; real values go in .env.local)
 ├── .neon                  Linked project/branch (git-ignored)
 ├── .superpowers/          Leftover files from a brainstorming tool (tracked by git)
+├── db/optional/           SQL run by hand only, never by db-migrate.mjs (rename of the old brand in stored text)
 ├── db/migrations/         0001_init (schema, SQL functions, seed), 0002_promotion (old deposit rate),
 │                          0003_super_admin (admin tables, wallet ledger), 0004_admin_extras and 0005_one_to_one (FAQs,
 │                          payment text, append-only activity log)
@@ -205,7 +206,7 @@ The browser store (`lib/wallet/store.ts`, `localStorage["vt-demo-db-v1"]`) and t
 - **Balance changes only through SQL functions**: `approve_request`, `reject_request`, `adjust_wallet` (manual credit or debit, one per idempotency key), `create_withdrawal` (takes a `for update` row lock, so a second approval cannot pay twice).
 - The **4-digit secret code** is a confirmation factor, not a login factor. It is hashed with scrypt on the server (`src/lib/server/pin.ts`), checked on deposit and withdrawal, and 5 wrong tries in 15 minutes are refused (counted in `rate_events`).
 - **Admin** is `members.role = 'admin'`, created by `scripts/admin-bootstrap.mjs`. Admins sign in at `/admin/login` with username and password; Neon Auth checks the password. Non-admins get 404 on `/api/admin/*`.
-- **Website text and FAQ** come from `site_content` and `faqs` (`lib/server/content.ts`). The public pages and the member layout render on every request, so a saved change shows at once.
+- **Website text and FAQ** come from `site_content` and `faqs` (`lib/server/content.ts`). The public pages and the member layout render on every request, so a saved change shows at once. Stored text that still carries the old brand name is shown with the new one.
 - **Maintenance mode** replaces the member screens with the saved notice, and the deposit and withdrawal APIs answer 503.
 - **Screenshots** are shrunk in the browser to a JPEG of at most 1600 px, uploaded to the private Object Storage bucket `deposit-screenshots`, and read by admins through a 60-second signed URL. Only the object key is in the database.
 - WhatsApp number and payment instructions are the `settings` row; payment accounts shown on the deposit page are `payment_methods` rows. Both are changed in the console.
@@ -1324,3 +1325,18 @@ Newest entries go at the bottom.
 - Assumed new addresses: `https://zytrixtoken.vercel.app` and `support@zytrixtoken.com`. Neither has been created or checked. Add the new origin to Neon Auth trusted domains (`neon neon-auth domain add`) before deploying.
 - Dev-server warning from `pg` about `sslmode=require` (server log only, comes from `DATABASE_URL`; use `sslmode=verify-full` to silence it).
 - Pending items from section 9 are unchanged.
+
+### 2026-12-15: Old name in stored text, app icons, and a second test pass
+
+**Requests:** "continue" (after the offer of a data-only migration), then the full rebrand brief sent again.
+
+**Done:**
+- The FAQ page still showed the old name from stored rows. `src/lib/server/content.ts` now shows stored FAQ and website text with the new name; the database is not changed. Lowercase addresses are left alone.
+- The SQL rename was first written as `db/migrations/0008_rebrand_content.sql`, then moved to `db/optional/rebrand_content.sql`, because the brief rules out migrations and `db-migrate.mjs` must not pick it up. It was never applied.
+- Added `src/app/favicon.ico`, `public/icons/{apple-touch-icon,icon-192,icon-maskable-512}.png`, and pointed the Apple icon and manifest at them (iPhone needs a PNG).
+
+**Files changed:** `src/lib/server/content.ts`, `src/app/layout.tsx`, `src/app/manifest.ts`, `src/app/favicon.ico`, `public/icons/*.png`, `db/optional/rebrand_content.sql`, `session.md`.
+
+**Checks:** `npm ls`, `tsc --noEmit`, `npm run lint`, `npm run build` and the protected block check passed. Against the production build in Chrome: 53 of 53 interaction checks (links, redirects, refresh, forms' validation, theme, mobile menu, signed-out access, assets); no write reached the server. With mocked API answers: all 16 admin sections and 5 member screens at 375, 768 and 1280 px in light and dark (126 loads), no overflow and no console errors. Signed-out pages log the browser's own line for the expected 401 from `/api/me`.
+
+**Left open:** Sign-up, sign-in, deposits, withdrawals and admin actions were not exercised, because the only database is production. The app has no password recovery. The SQL file was not run against any database.

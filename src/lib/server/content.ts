@@ -16,6 +16,12 @@ export const EMPTY_SITE_CONTENT: SiteContent = {
 };
 
 /**
+ * Text saved before the rename may still carry the old name. The public pages show it with the new
+ * one; the stored row is not changed. Lowercase addresses (email, web links) are left alone.
+ */
+const withCurrentBrand = (text: string) => text.replace(/Veltrix[Tt]oken/g, "Zytrixtoken").replace(/VELTRIXTOKEN/g, "ZYTRIXTOKEN");
+
+/**
  * Reads the public website text once per request. If the table is missing the
  * built-in copy is used, so a public page never fails because of this table.
  */
@@ -26,7 +32,7 @@ export const readSiteContent = cache(async (): Promise<SiteContent> => {
     const rows = await query<{ key: string; value: string }>("select key, value from site_content");
     const content = { ...EMPTY_SITE_CONTENT };
     for (const row of rows) {
-      if (row.key in content) content[row.key as keyof SiteContent] = row.value;
+      if (row.key in content) content[row.key as keyof SiteContent] = withCurrentBrand(row.value);
     }
     return content;
   } catch {
@@ -43,9 +49,10 @@ export interface FaqItem {
 export const readFaqs = cache(async (): Promise<FaqItem[] | null> => {
   await connection();
   try {
-    return await query<FaqItem>(
+    const rows = await query<FaqItem>(
       "select question as q, answer as a from faqs where active = true order by sort_order asc, created_at asc",
     );
+    return rows.map(({ q, a }) => ({ q: withCurrentBrand(q), a: withCurrentBrand(a) }));
   } catch {
     return null;
   }
