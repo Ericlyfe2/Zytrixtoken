@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="100%" stop-color="#FFF3C4"/></linearGradient>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#FFD34D"/><stop offset="55%" stop-color="#F5B800"/><stop offset="100%" stop-color="#D99A00"/></linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <circle cx="980" cy="315" r="230" fill="#F5B800" opacity="0.14"/>
+  <path d="M980 140l150 87v176l-150 87-150-87V227z" fill="url(#g)"/>
+  <path d="M930 270h100l-100 100h100" fill="none" stroke="#111111" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="88" y="270" font-family="Arial, sans-serif" font-size="68" font-weight="700" fill="#111111">Zytrixtoken</text>
+  <text x="88" y="340" font-family="Arial, sans-serif" font-size="34" fill="#6B6B6B">Premium digital wallet workspace</text>
+  <rect x="88" y="390" width="340" height="56" rx="28" fill="#111111"/>
+  <text x="258" y="426" text-anchor="middle" font-family="Arial, sans-serif" font-size="24" fill="#F5B800">Simple • Clear • Modern</text>
+</svg>
