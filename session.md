@@ -38,7 +38,7 @@ It runs on real server infrastructure, but it is not yet a financial product:
 | Framework | Next.js 16.4.6 (App Router, Turbopack) |
 | UI | React 19.3.0, TypeScript 5 (strict) |
 | Styling | Tailwind CSS 4.3.3 for every screen, compiled by `@tailwindcss/turbopack` through a rule in `next.config.ts` that applies to `globals.css` only |
-| Animation | Framer Motion 14 (the admin console, and `Reveal` on about/faq/contact), plus CSS keyframes (admin effects are in `components/app/admin/admin.css`, plain CSS because the Tailwind loader only covers `globals.css`) |
+| Animation | Framer Motion 14 (the admin console, and `Reveal` on about/faq/contact), plus CSS keyframes (admin effects are in `components/app/admin/admin.css`, plain CSS because the Tailwind loader only covers `globals.css`). The admin console and admin sign-in also have a moving background (`admin-background.tsx`, with `components/ui/particles.tsx` and `meteors.tsx` adapted from Magic UI); a pause button stops it and "reduce motion" keeps it still. `components.json` and `.mcp.json` set up the shadcn CLI and its MCP server |
 | Forms | React Hook Form + Zod 4 (contact form only; the wallet forms use plain state and `lib/wallet/validate.ts`) |
 | Data | Neon Lakebase Postgres via the `pg` driver: pooled `DATABASE_URL` for the app, direct `DATABASE_URL_UNPOOLED` for migrations |
 | Sign-in | Neon Auth (Managed Better Auth): email + password, HttpOnly cookie session, proxied by `/api/auth/[...path]` |
@@ -156,7 +156,7 @@ Outside the repository, the parent folder holds screenshots (`*.png`) and `.play
 | `/user/activity` | `pages/activity-screen.tsx` | All requests, filter by type and status |
 | `/user/support` | `pages/support-screen.tsx` | FAQ, WhatsApp link (if set), ticket form, own tickets |
 | `/admin/login` | `admin/admin-login.tsx` | Administrator sign-in with a username (any capitals) and password. `POST /api/admin/login` checks the password through Neon Auth and returns its cookie. Five wrong tries lock that username for 15 minutes |
-| `/admin` | `admin/admin-shell.tsx` | Super Admin console with 16 sections: overview, members, wallet management, transactions, deposits, withdrawals, packages, payment settings, support, website content and FAQ, notifications, reports, activity log, security and access, system health, general settings. Sidebar on desktop; drawer and bottom tab bar on phones. Locked until the first password is changed. Anyone who is not a signed-in admin is sent to `/admin/login` |
+| `/admin` | `admin/admin-shell.tsx` | Super Admin console with 16 sections: overview, members, wallet management, transactions, deposits, withdrawals, packages, payment settings, support, website content and FAQ, notifications, reports, activity log, security and access, system health, general settings. Sidebar on desktop; drawer and bottom tab bar on phones. Locked until the first password is changed. Anyone who is not a signed-in admin is sent to `/admin/login`. The overview refreshes every 30 s (can be paused), announces new pending requests and shows money in and out for the chosen range, summed in the browser from the stats response |
 | `/about`, `/faq`, `/contact` | their `page.tsx` | Information pages in `PageShell` (the contact form emails via Resend) |
 | `/offline`, 404 | `offline/page.tsx`, `not-found.tsx` | Fallbacks |
 | `/api/auth/[...path]` | `app/api/auth/[...path]/route.ts` | Neon Auth proxy: sign-up, sign-in, session, sign-out |
@@ -1440,3 +1440,21 @@ Newest entries go at the bottom.
 Committed and pushed to `main` after "Yes, push to main".
 
 **Left open:** Coloured `border-*` classes still do not apply anywhere (global rule); changing that would also restyle the locked deposit cards.
+
+### 2026-12-16: Admin dashboard background animations and live logic
+
+**Request:** "build the admin dashboard and add alot of visible background animations", with a shadcn MCP config and `npx shadcn@latest mcp init --client claude`; "wire everything up and add logic". The dashboard already existed, so it was extended, not rebuilt.
+
+**Done:**
+- Ran the shadcn MCP setup (writes `.mcp.json`, adds `shadcn` as a dev dependency; the MCP tools load after a restart). Added `components.json`.
+- Admin console and admin sign-in: moving grid floor, radar sweep, drifting particles, meteors, stronger glows, and a light running round the balance panel. Cards are slightly see-through. Pause button; still under "reduce motion".
+- Overview: live bar (age of the numbers, refresh, pause), alert when pending requests increase, "Money flow" card (in, out, net, approval rates, busiest day). Refresh interval 45 s to 30 s. No API, database or calculation changes.
+- Fixed the collapsed sidebar still showing "V" instead of "Z".
+
+**Files changed:** `components/app/admin/{admin-background.tsx,admin-shell.tsx,admin-login.tsx,admin.css}`, `components/app/admin/sections/{overview-section,overview-live}.tsx`, `components/ui/{particles,meteors}.tsx`, `components.json`, `.mcp.json`, `package.json`, `package-lock.json`, `session.md`.
+
+**Checks:** `tsc`, lint and build passed. 47 of 47 browser checks in Chrome with sample data (animations, pause, reduced motion, money flow figures, alert, all 16 sections, 375 and 768 px, no console errors); screenshots viewed in both themes.
+
+Committed and pushed to `main` after "Yes, push to main".
+
+**Left open:** Not tried signed in against a real database, and speed on a low-end phone was not measured.

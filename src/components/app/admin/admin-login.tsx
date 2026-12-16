@@ -7,6 +7,7 @@ import { ArrowRight, Eye, EyeOff, Loader2, Lock, ShieldCheck, User, Users, Walle
 import { BrandLogo } from "@/components/app/brand";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { adminLoginApi } from "@/lib/admin/api";
+import { AdminBackground, MotionToggle, useBackgroundMotion } from "./admin-background";
 import { cn } from "@/lib/utils";
 import { button, input } from "./kit";
 import "./admin.css";
@@ -23,6 +24,7 @@ const rise = { hidden: { opacity: 0, y: 18 }, show: { opacity: 1, y: 0 } };
 export function AdminLogin() {
   const router = useRouter();
   const shake = useAnimationControls();
+  const background = useBackgroundMotion();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
@@ -51,8 +53,8 @@ export function AdminLogin() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="relative grid min-h-screen bg-background lg:grid-cols-[1.1fr_1fr]">
-        <div aria-hidden="true" className="vt-aurora" />
+      <div className="relative grid min-h-screen bg-background lg:grid-cols-[1.1fr_1fr]" data-bg-motion={background.state}>
+        <AdminBackground motion={background.state} />
 
         <div className="vt-hero relative z-10 hidden overflow-hidden p-12 text-white lg:flex lg:flex-col lg:justify-center">
           <div aria-hidden="true" className="pointer-events-none absolute -right-40 top-1/2 h-[36rem] w-[36rem] -translate-y-1/2">
@@ -77,7 +79,10 @@ export function AdminLogin() {
         <div className="relative z-10 flex flex-col">
           <div className="flex items-center justify-between px-5 py-4">
             <BrandLogo subtitle="Administration" />
-            <ThemeToggle />
+            <div className="flex gap-1.5">
+              <MotionToggle motion={background.state} onToggle={background.toggle} />
+              <ThemeToggle />
+            </div>
           </div>
           <div className="flex flex-1 items-center justify-center px-4 pb-12">
             <motion.div animate={shake} className="w-full max-w-sm">

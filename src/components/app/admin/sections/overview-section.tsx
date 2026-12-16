@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import {
   ArrowRight,
@@ -18,7 +18,8 @@ import { adminApi } from "@/lib/admin/api";
 import type { AdminStats } from "@/lib/admin/types";
 import { formatDateTime, formatMoney } from "@/lib/wallet/format";
 import type { Section } from "../admin-shell";
-import { Bars, Card, CountUp, Donut, Empty, ErrorBox, Item, Label, Loading, Meters, Segmented, Stagger, Stat, TrendChart, button, buttonQuiet, input } from "../kit";
+import { Bars, Card, CountUp, Donut, Empty, ErrorBox, Item, Label, Loading, Meters, Segmented, Stagger, Stat, TrendChart, button, buttonQuiet, input, useToast } from "../kit";
+import { LiveBar, MoneyFlow } from "./overview-live";
 
 type Range = "1" | "7" | "30" | "90" | "year" | "custom";
 
@@ -39,15 +40,33 @@ export function OverviewSection({ onOpen }: { onOpen: (section: Section, id?: st
   const [applied, setApplied] = useState(custom);
   const [data, setData] = useState<AdminStats | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [updatedAt, setUpdatedAt] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const waitingBefore = useRef<{ deposits: number; withdrawals: number } | null>(null);
+  const toast = useToast();
 
   const load = useCallback(async () => {
     setError(null);
+    setBusy(true);
     const result = await adminApi.stats(
       range === "custom" ? applied : range === "year" ? { from: `${today().slice(0, 4)}-01-01`, to: today() } : Number(range),
     );
-    if (result.ok) setData(result.value);
-    else setError(result.error);
-  }, [range, applied]);
+    setBusy(false);
+    if (!result.ok) return setError(result.error);
+    setData(result.value);
+    setUpdatedAt(Date.now());
+
+    // Say so when a new money request has arrived since the last look.
+    const now = { deposits: result.value.deposits.pending, withdrawals: result.value.withdrawals.pending };
+    const before = waitingBefore.current;
+    waitingBefore.current = now;
+    if (!before) return;
+    for (const kind of ["deposit", "withdrawal"] as const) {
+      const added = now[`${kind}s`] - before[`${kind}s`];
+      if (added > 0) toast.push("success", `${added} new ${kind} request${added === 1 ? " is" : "s are"} waiting.`);
+    }
+  }, [range, applied, toast]);
 
   useEffect(() => {
     void Promise.resolve().then(load);
@@ -55,11 +74,12 @@ export function OverviewSection({ onOpen }: { onOpen: (section: Section, id?: st
 
   // Keep the numbers fresh while the page is open.
   useEffect(() => {
+    if (paused) return;
     const timer = setInterval(() => {
       if (document.visibilityState === "visible") void load();
-    }, 45_000);
+    }, 30_000);
     return () => clearInterval(timer);
-  }, [load]);
+  }, [load, paused]);
 
   if (!data) return error ? <ErrorBox message={error} onRetry={() => void load()} /> : <Loading label="Reading the platform numbers…" />;
 
@@ -79,7 +99,7 @@ export function OverviewSection({ onOpen }: { onOpen: (section: Section, id?: st
         initial={{ opacity: 0, scale: 0.97 }}
         animate={{ opacity: 1, scale: 1 }}
         transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-        className="vt-hero relative overflow-hidden rounded-3xl p-5 text-white shadow-[0_24px_50px_-24px_rgba(245,184,0,0.8)] sm:p-7"
+        className="vt-hero zt-beam relative overflow-hidden rounded-3xl p-5 text-white shadow-[0_24px_50px_-24px_rgba(245,184,0,0.8)] sm:p-7"
       >
         <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-24 h-64 w-64">
           <span className="vt-orbit inset-0" />
@@ -118,6 +138,8 @@ export function OverviewSection({ onOpen }: { onOpen: (section: Section, id?: st
       </motion.section>
 
       {error ? <ErrorBox message={error} onRetry={() => void load()} /> : null}
+
+      <LiveBar updatedAt={updatedAt} busy={busy} paused={paused} onRefresh={() => void load()} onTogglePause={() => setPaused((v) => !v)} />
 
       <Stagger className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
         <Item><Stat icon={Users} label="Registered members" value={String(members.total)} hint={`${members.newToday} new today`} onClick={() => onOpen("members")} /></Item>
@@ -159,6 +181,8 @@ export function OverviewSection({ onOpen }: { onOpen: (section: Section, id?: st
           <button type="submit" className={button}>Apply</button>
         </form>
       ) : null}
+
+      <MoneyFlow data={data} />
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Deposits over time" subtitle="Approved money paid in">

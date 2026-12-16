@@ -2,6 +2,22 @@
 
 /* ---------- ambient background ---------- */
 
+.zt-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  --zt-spark: #b07d00;
+  --zt-line: rgb(176 125 0 / 0.26);
+  --zt-glow: 34%;
+}
+:root.dark .zt-bg {
+  --zt-spark: #ffc61a;
+  --zt-line: rgb(245 184 0 / 0.3);
+  --zt-glow: 30%;
+}
+
 .vt-aurora {
   position: fixed;
   inset: 0;
@@ -17,28 +33,129 @@
   height: 55vmax;
   border-radius: 50%;
   /* A soft radial gradient costs far less to animate than a blur filter. */
-  background: radial-gradient(circle, color-mix(in srgb, var(--primary) 22%, transparent), transparent 65%);
+  background: radial-gradient(circle, color-mix(in srgb, var(--primary) var(--zt-glow, 30%), transparent), transparent 65%);
   will-change: transform;
 }
 .vt-aurora::before {
   top: -28vmax;
   right: -18vmax;
-  animation: vtDrift 18s ease-in-out infinite alternate;
+  animation: vtDrift 11s ease-in-out infinite alternate;
 }
 .vt-aurora::after {
   bottom: -32vmax;
   left: -22vmax;
   opacity: 0.65;
-  animation: vtDrift 24s ease-in-out infinite alternate-reverse;
+  animation: vtDrift 15s ease-in-out infinite alternate-reverse;
 }
 @keyframes vtDrift {
   from { transform: translate3d(0, 0, 0) scale(1); }
-  to { transform: translate3d(-7vmax, 6vmax, 0) scale(1.18); }
+  to { transform: translate3d(-18vmax, 14vmax, 0) scale(1.3); }
+}
+
+/* A radar-like beam turning behind the middle of the screen. */
+.zt-sweep {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 130vmax;
+  height: 130vmax;
+  margin: -65vmax 0 0 -65vmax;
+  border-radius: 50%;
+  background: conic-gradient(transparent 0 72%, color-mix(in srgb, var(--primary) 22%, transparent) 97%, transparent);
+  animation: vtSpin 12s linear infinite;
+}
+
+/* A grid floor that rolls toward the viewer. */
+.zt-grid {
+  position: absolute;
+  right: -50%;
+  bottom: 0;
+  left: -50%;
+  height: 60vh;
+  overflow: hidden;
+  transform: perspective(360px) rotateX(58deg);
+  transform-origin: 50% 100%;
+  mask-image: linear-gradient(to top, #000 30%, transparent);
+}
+.zt-grid::before {
+  content: "";
+  position: absolute;
+  inset: -56px 0 0;
+  background-image: linear-gradient(var(--zt-line) 2px, transparent 2px), linear-gradient(90deg, var(--zt-line) 2px, transparent 2px);
+  background-size: 56px 56px;
+  animation: ztGrid 1.8s linear infinite;
+}
+@keyframes ztGrid { to { transform: translate3d(0, 56px, 0); } }
+
+.zt-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.zt-meteor {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--zt-spark);
+  box-shadow: 0 0 10px 2px color-mix(in srgb, var(--zt-spark) 60%, transparent);
+  opacity: 0;
+  animation: ztMeteor linear infinite;
+}
+.zt-meteor::after {
+  content: "";
+  position: absolute;
+  top: 0.5px;
+  left: 3px;
+  width: 140px;
+  height: 2px;
+  background: linear-gradient(90deg, var(--zt-spark), transparent);
+}
+/* Falls down and to the left, with the tail trailing behind. */
+@keyframes ztMeteor {
+  0% { transform: rotate(-35deg) translateX(0); opacity: 0; }
+  8%, 70% { opacity: 0.95; }
+  100% { transform: rotate(-35deg) translateX(-120vmax); opacity: 0; }
+}
+
+/* A light running around the edge of a panel. */
+@property --zt-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+.zt-beam::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  padding: 2px;
+  border-radius: inherit;
+  background: conic-gradient(from var(--zt-angle), transparent 0 68%, #f5b800 84%, #fff1b8 91%, transparent 96%);
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  animation: ztBeam 4.5s linear infinite;
+}
+@keyframes ztBeam { to { --zt-angle: 360deg; } }
+
+/* The pause button stops all of it. */
+.zt-bg:not([data-motion="on"]) *,
+.zt-bg:not([data-motion="on"]) *::before,
+.zt-bg:not([data-motion="on"]) *::after,
+[data-bg-motion="off"] .vt-hero,
+[data-bg-motion="off"] .vt-orbit,
+[data-bg-motion="off"] .zt-beam::before {
+  animation-play-state: paused;
 }
 
 /* ---------- cards ---------- */
 
 .vt-card {
+  /* Slightly see-through, so the moving background shows behind the numbers. */
+  background-color: color-mix(in srgb, var(--surface) 82%, transparent);
   position: relative;
   transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease;
 }
@@ -191,5 +308,5 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .vt-aurora::before, .vt-aurora::after, .vt-hero, .vt-orbit, .vt-skeleton, .vt-ping::before, .vt-ring { animation: none; }
+  .vt-aurora::before, .vt-aurora::after, .vt-hero, .vt-orbit, .zt-sweep, .zt-grid::before, .zt-beam::before, .vt-skeleton, .vt-ping::before, .vt-ring { animation: none; }
 }

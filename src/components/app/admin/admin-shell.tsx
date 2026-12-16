@@ -34,6 +34,7 @@ import { cn } from "@/lib/utils";
 import { BrandLogo } from "@/components/app/brand";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { adminApi, adminLoginApi } from "@/lib/admin/api";
+import { AdminBackground, MotionToggle, useBackgroundMotion } from "./admin-background";
 import type { AdminNotification } from "@/lib/admin/types";
 import { formatDateTime } from "@/lib/wallet/format";
 import { Loading, Modal, ToastProvider, button, buttonQuiet, input, useToast } from "./kit";
@@ -100,6 +101,7 @@ type Me = { id: string; username: string; phone: string; mustChangePassword: boo
 function AdminShellInner() {
   const router = useRouter();
   const toast = useToast();
+  const background = useBackgroundMotion();
   const [state, setState] = useState<"loading" | "ready" | "signedout" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
   const [me, setMe] = useState<Me | null>(null);
@@ -269,7 +271,7 @@ function AdminShellInner() {
     <>
       <div className={cn("flex h-16 shrink-0 items-center border-b border-border", compact ? "justify-center px-2" : "justify-between px-4")}>
         {compact ? (
-          <span aria-label="Zytrixtoken admin" className="grid h-10 w-10 place-items-center rounded-xl bg-primary font-display text-lg font-extrabold text-on-primary">V</span>
+          <span aria-label="Zytrixtoken admin" className="grid h-10 w-10 place-items-center rounded-xl bg-primary font-display text-lg font-extrabold text-on-primary">Z</span>
         ) : (
           <BrandLogo subtitle="Super admin" />
         )}
@@ -349,8 +351,8 @@ function AdminShellInner() {
   );
 
   return (
-    <div className="relative min-h-screen bg-background">
-      <div aria-hidden="true" className="vt-aurora" />
+    <div className="relative min-h-screen bg-background" data-bg-motion={background.state}>
+      <AdminBackground motion={background.state} />
       <a href="#admin-main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[80] focus:rounded-lg focus:bg-primary focus:px-3 focus:py-2 focus:text-sm focus:font-bold focus:text-on-primary">
         Skip to content
       </a>
@@ -407,6 +409,7 @@ function AdminShellInner() {
               >
                 <Search size={17} aria-hidden="true" />
               </button>
+              <MotionToggle motion={background.state} onToggle={background.toggle} />
               <ThemeToggle className="h-10 w-10" />
               <div className="sm:relative">
                 <button
