@@ -7,7 +7,7 @@ import { ArrowRight, Eye, EyeOff, Loader2, Lock, ShieldCheck, User, Users, Walle
 import { BrandLogo } from "@/components/app/brand";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { adminLoginApi } from "@/lib/admin/api";
-import { AdminBackground, MotionToggle, useBackgroundMotion } from "./admin-background";
+import { AmbientBackground, MotionToggle, useBackgroundMotion } from "../ambient-background";
 import { cn } from "@/lib/utils";
 import { button, input } from "./kit";
 import "./admin.css";
@@ -54,7 +54,7 @@ export function AdminLogin() {
   return (
     <MotionConfig reducedMotion="user">
       <div className="relative grid min-h-screen bg-background lg:grid-cols-[1.1fr_1fr]" data-bg-motion={background.state}>
-        <AdminBackground motion={background.state} />
+        <AmbientBackground motion={background.state} />
 
         <div className="vt-hero relative z-10 hidden overflow-hidden p-12 text-white lg:flex lg:flex-col lg:justify-center">
           <div aria-hidden="true" className="pointer-events-none absolute -right-40 top-1/2 h-[36rem] w-[36rem] -translate-y-1/2">

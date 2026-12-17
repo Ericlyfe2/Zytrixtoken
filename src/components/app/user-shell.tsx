@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, Bell, Home, LogOut, MessageCircle } from "lucide-react";
+import { AmbientBackground, MotionToggle, useBackgroundMotion } from "@/components/app/ambient-background";
 import { BrandLogo, LogoMark } from "@/components/app/brand";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { authClient } from "@/lib/auth/client";
@@ -39,6 +40,7 @@ export function UserShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [data, setData] = useState<AppData | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "signedout">("loading");
+  const background = useBackgroundMotion();
 
   const load = useCallback(async () => {
     const result = await api.me();
@@ -99,7 +101,12 @@ export function UserShell({ children }: { children: React.ReactNode }) {
 
   return (
     <UserContext.Provider value={{ data, member, refresh: load }}>
-      <div className="relative min-h-screen bg-background">
+      {/* The deposit page keeps its own opaque cards (owner-locked look); every other screen lets the background show through. */}
+      <div
+        className={cn("relative min-h-screen bg-background", !pathname.startsWith("/user/deposit") && "zt-see-through")}
+        data-bg-motion={background.state}
+      >
+        <AmbientBackground motion={background.state} />
         <div aria-hidden="true" className="pointer-events-none absolute left-1/2 top-0 h-80 w-80 -translate-x-1/2 rounded-full bg-primary/15 blur-[100px]" />
         <header className="sticky top-0 z-30 border-b border-border/60 bg-background/85 backdrop-blur-xl">
           <div className="mx-auto flex h-[4.25rem] w-full max-w-2xl items-center justify-between gap-3 px-4">
@@ -142,6 +149,13 @@ export function UserShell({ children }: { children: React.ReactNode }) {
             <MessageCircle size={26} aria-hidden="true" />
           </a>
         ) : null}
+
+        {/* Pause or play the background. Opposite the WhatsApp button, so the header keeps its width on small phones. */}
+        <MotionToggle
+          motion={background.state}
+          onToggle={background.toggle}
+          className="fixed bottom-28 left-4 z-40 h-11 w-11 rounded-full shadow-[0_10px_28px_-8px_rgba(17,17,17,0.4)] transition hover:border-primary/40 hover:text-secondary sm:left-[max(1rem,calc(50%-19rem))]"
+        />
 
         <nav aria-label="Member menu" className="fixed inset-x-0 bottom-3 z-30 px-3">
           <ul className="mx-auto flex w-full max-w-2xl items-center justify-between gap-1 rounded-3xl border border-border bg-surface/95 p-2 shadow-[0_18px_50px_-14px_rgba(17,17,17,0.3)] backdrop-blur-xl">

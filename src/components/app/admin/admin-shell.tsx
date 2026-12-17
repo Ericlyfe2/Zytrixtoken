@@ -34,7 +34,7 @@ import { cn } from "@/lib/utils";
 import { BrandLogo } from "@/components/app/brand";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { adminApi, adminLoginApi } from "@/lib/admin/api";
-import { AdminBackground, MotionToggle, useBackgroundMotion } from "./admin-background";
+import { AmbientBackground, MotionToggle, useBackgroundMotion } from "../ambient-background";
 import type { AdminNotification } from "@/lib/admin/types";
 import { formatDateTime } from "@/lib/wallet/format";
 import { Loading, Modal, ToastProvider, button, buttonQuiet, input, useToast } from "./kit";
@@ -352,7 +352,7 @@ function AdminShellInner() {
 
   return (
     <div className="relative min-h-screen bg-background" data-bg-motion={background.state}>
-      <AdminBackground motion={background.state} />
+      <AmbientBackground motion={background.state} />
       <a href="#admin-main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[80] focus:rounded-lg focus:bg-primary focus:px-3 focus:py-2 focus:text-sm focus:font-bold focus:text-on-primary">
         Skip to content
       </a>

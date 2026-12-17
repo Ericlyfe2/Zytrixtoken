@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ArrowRight, Eye, EyeOff, KeyRound, Lock, Mail, Phone, ShieldCheck, Sparkles, User } from "lucide-react";
 import { isAuthError } from "@neon/auth/next";
+import { AmbientBackground, MotionToggle, useBackgroundMotion } from "@/components/app/ambient-background";
 import { BrandLogo, LogoMark } from "@/components/app/brand";
 import { btnHighlight, btnPrimary, Eyebrow, Field, FormMessage, inputClass, withIcon } from "@/components/app/ui";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
@@ -51,6 +52,7 @@ export function AuthPortal({ mode }: { mode: Mode }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [checking, setChecking] = useState(true);
+  const background = useBackgroundMotion();
   const register = mode === "register";
 
   // A session that is already signed in goes straight to its own home page.
@@ -142,11 +144,17 @@ export function AuthPortal({ mode }: { mode: Mode }) {
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-background">
+      <AmbientBackground motion={background.state} />
       <div aria-hidden="true" className="bg-grid pointer-events-none absolute inset-0 opacity-60 [mask-image:linear-gradient(to_bottom,black,transparent_70%)]" />
       <div aria-hidden="true" className="pointer-events-none absolute left-1/2 top-0 h-96 w-96 -translate-x-1/2 rounded-full bg-primary/25 blur-[110px]" />
 
       <div className="relative mx-auto flex min-h-screen w-full max-w-md flex-col justify-center px-4 py-6">
-        <div className="mb-3 flex justify-end">
+        <div className="mb-3 flex justify-end gap-2">
+          <MotionToggle
+            motion={background.state}
+            onToggle={background.toggle}
+            className="h-11 w-11 transition hover:border-primary/40 hover:text-secondary"
+          />
           <ThemeToggle />
         </div>
 

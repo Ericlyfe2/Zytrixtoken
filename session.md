@@ -38,7 +38,7 @@ It runs on real server infrastructure, but it is not yet a financial product:
 | Framework | Next.js 16.4.6 (App Router, Turbopack) |
 | UI | React 19.3.0, TypeScript 5 (strict) |
 | Styling | Tailwind CSS 4.3.3 for every screen, compiled by `@tailwindcss/turbopack` through a rule in `next.config.ts` that applies to `globals.css` only |
-| Animation | Framer Motion 14 (the admin console, and `Reveal` on about/faq/contact), plus CSS keyframes (admin effects are in `components/app/admin/admin.css`, plain CSS because the Tailwind loader only covers `globals.css`). The admin console and admin sign-in also have a moving background (`admin-background.tsx`, with `components/ui/particles.tsx` and `meteors.tsx` adapted from Magic UI); a pause button stops it and "reduce motion" keeps it still. `components.json` and `.mcp.json` set up the shadcn CLI and its MCP server |
+| Animation | Framer Motion 14 (the admin console, and `Reveal` on about/faq/contact), plus CSS keyframes (admin effects are in `components/app/admin/admin.css`, plain CSS because the Tailwind loader only covers `globals.css`). The member screens, the member sign-in and register screens, the admin console and the admin sign-in share one moving background (`components/app/ambient-background.tsx` and `ambient.css`, with `components/ui/particles.tsx` and `meteors.tsx` adapted from Magic UI); a pause button stops it (one saved choice for the whole app) and "reduce motion" keeps it still. On the member screens the pause button floats at the bottom left, opposite the WhatsApp button, because the header has no room for it on a 360 to 375 px phone; member cards are slightly see-through except on `/user/deposit`, whose look is owner-locked. `components.json` and `.mcp.json` set up the shadcn CLI and its MCP server |
 | Forms | React Hook Form + Zod 4 (contact form only; the wallet forms use plain state and `lib/wallet/validate.ts`) |
 | Data | Neon Lakebase Postgres via the `pg` driver: pooled `DATABASE_URL` for the app, direct `DATABASE_URL_UNPOOLED` for migrations |
 | Sign-in | Neon Auth (Managed Better Auth): email + password, HttpOnly cookie session, proxied by `/api/auth/[...path]` |
@@ -97,7 +97,7 @@ veltrixtoken-site/
 ├── README.md              Setup and deployment notes
 ├── session.md             This file
 ├── neon.ts                Neon infrastructure as code (auth, private screenshot bucket, branch TTL)
-├── proxy.ts               Neon Auth middleware: gates /user/* (the admin console redirects by itself)
+├── proxy.ts               Neon Auth middleware. NOT RUNNING: it must sit in src/ (see section 9)
 ├── next.config.ts         Tailwind loader rule, redirects for retired pages, security headers
 ├── eslint.config.mjs      Next core-web-vitals + TypeScript rules
 ├── tsconfig.json          Path alias @/* -> src/*
@@ -121,7 +121,7 @@ veltrixtoken-site/
     │   └── ...            about, faq, contact, offline, manifest, sitemap, robots, not-found
     ├── components/
     │   ├── app/           brand.tsx (logo, emblem), ui.tsx (shared styles and small components),
-    │   │                  user-shell.tsx (member context, top bar, bell, bottom nav, WhatsApp button),
+    │   │                  user-shell.tsx (member context, top bar, bell, bottom nav, WhatsApp and pause buttons),
     │   │                  request-row.tsx, pages/*-screen.tsx (one per member tab),
     │   │                  admin/ (admin-shell, admin-login, kit, admin.css, sections/*)
     │   ├── landing/       Landing page
@@ -195,9 +195,11 @@ Loads the five fonts as CSS variables, sets site metadata (title template `%s | 
 - Global colour tokens are in `app/globals.css` (`:root` and `:root.dark`).
 
 ### Server data layer (Neon)
+
+Since 2026-12-17 `.neon` links to project **Zytrixtoken** (`orange-bread-51302868`, org `org-dark-brook-09472565`, branch `production`, AWS us-east-2). The earlier project `sparkling-flower-05653428` still holds the earlier data; nothing was copied. The pool is attached with `attachDatabasePool` from `@vercel/functions`.
 The browser store (`lib/wallet/store.ts`, `localStorage["vt-demo-db-v1"]`) and the admin passcode are gone.
 - **Postgres** (`src/lib/server/db.ts`, `pg` driver, pooled `DATABASE_URL`): tables `members`, `packages`, `requests`, `tickets`, `settings`, `audit_log`, `rate_events`, `wallet_adjustments`, `payment_methods`, `admin_notifications`, `site_content`, `faqs`. Database triggers refuse any update or delete on `wallet_adjustments` and `audit_log` (test cleanup disables them for a moment). Schema and seed: `db/migrations/0001_init.sql`, applied by `node scripts/db-migrate.mjs` (direct connection, tracked in `schema_migrations`).
-- **Sign-in is email + password** through Neon Auth (Managed Better Auth). `src/lib/server/auth.ts` creates the server instance, `src/app/api/auth/[...path]/route.ts` proxies every auth call, `src/lib/auth/client.ts` is the browser client. Sessions are an HttpOnly cookie. `proxy.ts` sends signed-out visits to `/auth/login`.
+- **Sign-in is email + password** through Neon Auth (Managed Better Auth). `src/lib/server/auth.ts` creates the server instance, `src/app/api/auth/[...path]/route.ts` proxies every auth call, `src/lib/auth/client.ts` is the browser client. Sessions are an HttpOnly cookie. Signed-out visits to `/user/*` are sent to `/auth/login` in the browser by `UserShell`; the root `proxy.ts` does not run.
 - A `members` row is created once by `POST /api/profile` (username, phone, 4-digit secret code) after sign-up, keyed by `auth_user_id`.
 - **Money** is whole pesewas. A package stores what the member pays (`amount`) and the total deposit value (`credit_amount`, at least `amount`). The deposit route reads the package on the server, never trusts a credit sent by the browser, and snapshots the split on the request: `amount` = paid, `credit` = package value, `bonus` = `promo_credit` = `credit - amount`. The database check `deposit_credit_split` (`db/migrations/0007_package_credit.sql`) holds that arithmetic on every new or changed request. The 1:1 rules `no_deposit_bonus`, `credit_matches_bonus` and `credit_is_amount` are dropped.
 - **Approval** runs `approve_request`, which locks the request row and refuses one that is not pending, so a second click credits nothing. A deposit adds `amount` to `members.balance` (withdrawable) and `promo_credit` to `members.promo_balance` (not withdrawable). A withdrawal approval pays out the held amount; a rejection returns it. Until `0008_fix_withdrawal_approval.sql` (2026-12-15), approval also added the amount back to `balance`.
@@ -219,7 +221,7 @@ The browser store (`lib/wallet/store.ts`, `localStorage["vt-demo-db-v1"]`) and t
 - Screenshots: `lib/wallet/image.ts` checks type and size and shrinks the picture to a JPEG of at most 1600 px before upload; the route checks the type and 5 MB limit again. The object goes to the private bucket and only its key is stored.
 
 ### Member screens
-`app/user/layout.tsx` renders `UserShell`. `proxy.ts` sends signed-out visits to `/auth/login` before the page renders; the shell then loads `GET /api/me` and provides `useUser()` (`data`, `member`, `refresh`) to the screens. It has the top bar (logo, theme, bell with recent decisions and an unread dot, sign out), the five-tab bottom navigation (`aria-current`) and the WhatsApp button. The demo banner was removed.
+`app/user/layout.tsx` renders `UserShell`. The shell sends signed-out visits to `/auth/login` in the browser (the root `proxy.ts` does not run) and loads `GET /api/me` and provides `useUser()` (`data`, `member`, `refresh`) to the screens. It has the top bar (logo, theme, bell with recent decisions and an unread dot, sign out), the five-tab bottom navigation (`aria-current`) and the WhatsApp button. The demo banner was removed.
 
 #### Owner-locked deposit details block
 `components/app/pages/deposit-screen.tsx` holds one block the site owner locked on 2026-12-14. It runs from the comment `PROTECTED-DEPOSIT-DETAILS-START` to `PROTECTED-DEPOSIT-DETAILS-END` and holds the "Deposit details" heading with "All information is checked before your wallet is updated.", the "How to pay" panel and its wording, "Select deposit package", the package cards ("You pay" / "You receive") and "Wallet credits are applied only after administrator verification."
@@ -312,6 +314,8 @@ In order of importance. Earlier fixed issues (Tailwind not compiled, broken char
 12. **Inconsistencies and stale docs.** `/about`, `/faq`, `/contact` use the older `PageShell` header and footer while the landing, auth, member and admin screens have their own; `NEXT_PUBLIC_SITE_URL` is listed in `.env.example` but no code reads it, and the site URL is hard-coded in `app/layout.tsx`, `app/robots.ts`, `app/sitemap.ts` and `lib/site.ts`.
 13. **Unused dependency.** `@vercel/speed-insights` is installed (the owner's change, now committed) but no code imports it.
 14. **Not yet checked:** a screen reader and full keyboard-only use; a real phone (phone widths were checked in desktop Chrome); desktop widths of the member screens (they use a centred 42 rem column); `npm run dev`.
+
+**Proxy not running (found 2026-12-17).** `proxy.ts` is in the project root, but `app` is in `src/`, so Next.js ignores it and the build lists no proxy. The member pages redirect in the browser and every API route checks the session on the server. Moving it to `src/proxy.ts` would change sign-in behaviour and has not been done.
 
 ## 10. What a real product would still need
 
@@ -1486,3 +1490,52 @@ Committed and pushed to `main` after "Yes, push to main".
 **Done:** Committed `session.md` and pushed it to `main`, so Vercel builds a new deployment with the saved environment variables. No code changes.
 
 **Files changed:** `session.md`.
+
+**Result:** Pushed as `67f54f5`; the Vercel build succeeded at 00:51 UTC and the new version is live. `/` and `/admin/login` 200, but `/api/admin/session`, `/api/auth/get-session` and `/api/me` still 500.
+
+**Left open:** The new deployment has no usable sign-in settings. Check `NEON_AUTH_BASE_URL` and `NEON_AUTH_COOKIE_SECRET` for Production in the Vercel project that owns the domain; its runtime logs show the exact error on lines starting `[api]`. This result note is not committed.
+
+### 2026-12-17: Set the app up on the new Neon project
+
+**Request:** "wire this up and make no mistakes" with pasted Neon setup steps for project `orange-bread-51302868`.
+
+**Done:**
+- Updated the Neon CLI (9.15.3 to 9.19.2) and ran `neon init -y` for the new project. `neon.ts` was kept. `init` also installed the Neon plugin and wrote Neon skills and MCP settings for other coding tools in the user's home folder.
+- `neon deploy` added Neon Auth and the private bucket `deposit-screenshots` and pulled the variables into `.env.local`. The old file is saved as `.env.local.sparkling-backup` (ignored by git).
+- Ran the eight migrations on the new, empty database.
+- `src/lib/server/db.ts`: attached the pool for Vercel Fluid compute, idle timeout 30 s to 5 s, and `sslmode=require` is now written as `verify-full` (same checks, no warning). Added `@vercel/functions`.
+
+**Files changed:** `src/lib/server/db.ts`, `package.json`, `package-lock.json`, `session.md`, `.neon` and `.env.local` (both ignored by git).
+
+**Checks:** `tsc`, lint and build passed. 19 of 19 checks on the local server: pages, a database row shown on `/faq` and removed, Auth reachable and signed-out requests refused, and upload, signed download, private and delete on the bucket. `/user/home` redirects to sign-in in the browser. `neon config plan` shows no changes. The first run failed one check: the server does not redirect `/user/home` (see section 9).
+
+**Left open:** Sign-up, sign-in, admin and money flows were not tried: they need an account. The new project has no trusted domain for the live site, and Vercel still needs the new variables. Not committed.
+
+### 2026-12-17: Neon agent setup, email sign-up check and the live 500 errors
+
+**Request:** "wire this up and make no mistakes" with pasted Neon steps (init, deploy, email sign-up with a real test user), "set up my agent" from neon.com/prompts/agent-setup.md, and "fix this error" (`/api/admin/session` 500).
+
+**Done:**
+- Ran `neon init -y ... --services postgres,auth` and `neon deploy`: no changes to Neon, `neon.ts` or `.env.local`. Backup saved as `.env.local.orange-backup` (ignored by git). Installed the Neon plugin for Claude Code.
+- Email and password sign-up already existed. Checked it against the `neon-auth` guide. One difference: `proxy.ts` is not in `src/` (see section 9). No code changed.
+
+**Checks:** With a stubbed `fetch`, the Auth client rejects a used email and a wrong password, so the form shows the error. The local sign-up endpoint answers an empty request with a field validation error. A copy of the build with the sign-in settings blanked returned exactly what the live site returns, logging `NEON_AUTH_BASE_URL is not set`.
+
+**Left open:** The test sign-up: it needs a password on the hosted sign-in service, which the owner types. The live 500s need the variables set in Vercel; no code change fixes them.
+
+**Sign-up test result (2026-12-17):** The owner created the test member `testmember` (`test.member@example.com`) in the preview pane. Read back: `/api/auth/get-session` returned the signed-in user (id, email, name, email not verified); `/api/me` returned 200 with the wallet `ZTX-WAL-474203` and role `member`. The database holds one `neon_auth.user`, one `credential` account with a hashed password, one `members` row with a hashed secret code, and one `audit_log` row `create_member`. No secret was printed. The test user is still in the new `production` branch; remove it before real members sign up. Not tried: sign-out, sign-in again, reload (a page reload was not part of the check).
+
+### 2026-12-17: Moving background on the member screens
+
+**Request:** "use the admin animations and add it to the users animation".
+
+**Done:**
+- Moved the admin background into shared files: `components/app/ambient-background.tsx` (was `admin/admin-background.tsx`; `AdminBackground` is now `AmbientBackground`) and `components/app/ambient.css` (the background rules cut out of `admin/admin.css`). The sweep now uses its own `ztSpin` keyframes. The admin console and admin sign-in look and behave as before.
+- Added it behind all five member screens (`user-shell.tsx`) and the member sign-in and register screens (`auth-portal.tsx`). The pause button floats at the bottom left on the member screens; it first sat in the header, which pushed the header past 360 and 375 px phones, so it was moved. The saved choice (`zt-admin-motion`, name kept) is shared with the admin console.
+- Member cards (`.bg-surface` inside `main`) are 80% opaque so the background shows through. The class is left off `/user/deposit`, so the locked deposit area looks the same as before. `deposit-screen.tsx` was not edited.
+
+**Files changed:** `components/app/{ambient-background.tsx,ambient.css,user-shell.tsx}`, `components/app/admin/{admin.css,admin-shell.tsx,admin-login.tsx}`, `components/auth/auth-portal.tsx`, `session.md`.
+
+**Checks:** `tsc`, lint and build passed ("protected deposit block unchanged"). 81 of 81 checks in Chrome with sample data: all five member screens (animations running, particles moving, background behind content), see-through cards on home and opaque cards on deposit, pause, remembered after reload and shared with the sign-in screen, play, sign-in and register screens, 375, 360 and 320 px (button on screen, clear of the menu bar and WhatsApp button), light theme, reduced motion. The admin test, 47 of 47 (its sweep name changed to `ztSpin`). Viewed the member screens in both themes and the real signed-in home page in the preview pane.
+
+**Left open:** At 320 px the member header was already 15 px wider than the screen before this change; it is unchanged. The sign-in screens log one browser `401` line for a signed-out visitor (the page asks `/api/me`); this was already so. Speed on a low-end phone was not measured. Not committed.

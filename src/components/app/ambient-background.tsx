@@ -4,9 +4,12 @@ import { Pause, Play } from "lucide-react";
 import { Meteors } from "@/components/ui/meteors";
 import { Particles } from "@/components/ui/particles";
 import { useTheme } from "@/components/layout/theme-provider";
+import { cn } from "@/lib/utils";
+import "./ambient.css";
 
 export type BackgroundMotion = "on" | "off" | "reduced";
 
+/** One saved choice for the whole app. The name dates from when only the admin console had the background. */
 const KEY = "zt-admin-motion";
 const QUERY = "(prefers-reduced-motion: reduce)";
 /** Holds the choice for this visit when the browser blocks storage. */
@@ -52,7 +55,7 @@ export function useBackgroundMotion() {
   return { state, toggle };
 }
 
-export function MotionToggle({ motion, onToggle }: { motion: BackgroundMotion; onToggle: () => void }) {
+export function MotionToggle({ motion, onToggle, className }: { motion: BackgroundMotion; onToggle: () => void; className?: string }) {
   const label = motion === "on" ? "Pause background animations" : "Play background animations";
   return (
     <button
@@ -61,15 +64,15 @@ export function MotionToggle({ motion, onToggle }: { motion: BackgroundMotion; o
       disabled={motion === "reduced"}
       aria-label={label}
       title={motion === "reduced" ? "Off because your device asks for reduced motion" : label}
-      className="grid h-10 w-10 place-items-center rounded-xl border border-border bg-surface text-text-muted hover:text-text disabled:opacity-50"
+      className={cn("grid h-10 w-10 place-items-center rounded-xl border border-border bg-surface text-text-muted hover:text-text disabled:opacity-50", className)}
     >
       {motion === "on" ? <Pause size={17} aria-hidden="true" /> : <Play size={17} aria-hidden="true" />}
     </button>
   );
 }
 
-/** Everything that moves behind the admin console. Decorative only. */
-export function AdminBackground({ motion }: { motion: BackgroundMotion }) {
+/** Everything that moves behind the member screens and the admin console. Decorative only. */
+export function AmbientBackground({ motion }: { motion: BackgroundMotion }) {
   const { theme } = useTheme();
   return (
     <div aria-hidden="true" className="zt-bg" data-motion={motion}>
