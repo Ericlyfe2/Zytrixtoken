@@ -1458,3 +1458,31 @@ Committed and pushed to `main` after "Yes, push to main".
 Committed and pushed to `main` after "Yes, push to main".
 
 **Left open:** Not tried signed in against a real database, and speed on a low-end phone was not measured.
+
+### 2026-12-16: Checked sign-in on the live site
+
+**Request:** "continue" (after the admin push).
+
+**Done:** Read-only requests to zytrixtoken.vercel.app and the local build. No code changes.
+
+**Checks:** Live: `/` and `/admin/login` 200; `/api/admin/session`, `/api/auth/get-session`, `/api/me` 500. Same build locally with `.env.local`: 401, 200, 401.
+
+**Left open:** Live sign-in does not work. Likely cause: the Vercel project lacks the environment variables (not confirmed, no Vercel access). The owner adds them in Vercel and redeploys.
+
+### 2026-12-16: Checked sign-in again after the variables were to be added
+
+**Request:** "Yes, check sign-in".
+
+**Done:** Read-only requests to the live site and to GitHub's status for commit `8bd8088`. No code changes.
+
+**Checks:** At 21:31 UTC the three sign-in routes still returned 500. The only Vercel build recorded for the commit finished at 12:48 UTC, and `/admin/login` was served from a cache about 8.7 hours old, so no newer deployment is live.
+
+**Left open:** Redeploy in Vercel (Production) after saving the variables, then check sign-in again.
+
+### 2026-12-17: Pushed the notes to redeploy the live site
+
+**Request:** "Yes, push to main".
+
+**Done:** Committed `session.md` and pushed it to `main`, so Vercel builds a new deployment with the saved environment variables. No code changes.
+
+**Files changed:** `session.md`.
