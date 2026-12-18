@@ -1632,3 +1632,15 @@ Committed and pushed to `main` after "Yes, push to main".
 **Checks:** `node --check` on every script, `eslint scripts`: clean. `db-migrate.mjs` against production (all applied, so read-only): no warning. `admin-bootstrap.mjs` with no phone stops at its first check, as before.
 
 **Left open:** The owner signs in at `/admin/login` and sets a new password. Not committed.
+
+### 2026-12-18: Test member closed
+
+**Request:** "remove the test member account" (`testmember`, test.member@example.com, wallet ZTX-WAL-474203).
+
+**Found:** No requests, tickets, adjustments or balance. One `audit_log` row (`create_member`) points at it, and `audit_log` is immutable (`audit_log_immutable` trigger, no-action foreign key), so the member row cannot be deleted without lifting the audit lock. The owner chose "Close it, keep the record".
+
+**Done (production, one transaction):** member `d12d4ca5-…` set to suspended, deposits and withdrawals off, username `closed_d12d4ca5`, email `closed-d12d4ca5@closed.invalid`, phone `closed-d12d4ca5` (frees the old username, email and phone), with an admin note. Its Neon Auth user `95482e32-…` deleted (its session and account rows went with it by cascade). The audit lock was not touched.
+
+**Checks:** Read back: 0 auth users, sessions or accounts for it; audit row still there; 1 active admin. Live sign-in with the old email is refused (`INVALID_EMAIL_OR_PASSWORD`).
+
+**Left open:** The closed row shows in the admin member list as suspended. No code changed. Not committed.
