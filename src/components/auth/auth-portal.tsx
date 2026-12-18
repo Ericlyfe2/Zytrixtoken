@@ -38,6 +38,38 @@ function PasswordInput({ id, name, placeholder, autoComplete }: { id: string; na
   );
 }
 
+/** 4-digit secret code input (digits only) with a show/hide eye button on the right. */
+function PinInput() {
+  const [visible, setVisible] = useState(false);
+  return (
+    <>
+      <input
+        id="pin"
+        name="pin"
+        type={visible ? "text" : "password"}
+        inputMode="numeric"
+        autoComplete="off"
+        maxLength={4}
+        required
+        placeholder="••••"
+        onInput={(e) => {
+          e.currentTarget.value = e.currentTarget.value.replace(/\D/g, "");
+        }}
+        className={cn(inputClass, withIcon, "pr-12 tracking-[0.5em]")}
+      />
+      <button
+        type="button"
+        onClick={() => setVisible((v) => !v)}
+        aria-label={visible ? "Hide secret code" : "Show secret code"}
+        aria-pressed={visible}
+        className="absolute right-3 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-lg text-text-muted transition hover:text-text"
+      >
+        {visible ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+      </button>
+    </>
+  );
+}
+
 function authMessage(error: unknown): string {
   if (isAuthError(error)) {
     if (error.code === "invalid_credentials") return "Wrong email or password.";
@@ -196,20 +228,7 @@ export function AuthPortal({ mode }: { mode: Mode }) {
                   <PasswordInput id="confirm" name="confirm" autoComplete="new-password" placeholder="Repeat password" />
                 </Field>
                 <Field label="4-digit secret code" icon={KeyRound} htmlFor="pin" hint="You will enter this code to confirm deposits and withdrawals. Do not share it.">
-                  <input
-                    id="pin"
-                    name="pin"
-                    type="password"
-                    inputMode="numeric"
-                    autoComplete="off"
-                    maxLength={4}
-                    required
-                    placeholder="••••"
-                    onInput={(e) => {
-                      e.currentTarget.value = e.currentTarget.value.replace(/\D/g, "");
-                    }}
-                    className={cn(inputClass, withIcon, "tracking-[0.5em]")}
-                  />
+                  <PinInput />
                 </Field>
               </>
             ) : null}

@@ -1584,3 +1584,15 @@ Committed and pushed to `main` after "Yes, push to main".
 **Checks (read-only, nothing created):** On zytrixtoken.vercel.app the pages return 200; `/api/auth/ok` 200 `{"ok":true}`; `/api/auth/get-session` 200 `null` when signed out; `/api/me` and `/api/admin/session` 401 (was 500). A sign-in with an address that does not exist gets Neon Auth's `INVALID_EMAIL_OR_PASSWORD` (401), and an empty sign-up gets its field errors, so requests reach Neon Auth from the live domain.
 
 **Left open:** A real sign-in on the live site (needs the owner's password), and the admin account (`scripts/admin-bootstrap.mjs`) is not created yet. Not committed.
+
+### 2026-12-18: Show/hide eye on the sign-up secret code
+
+**Request:** "add and eye over here so people can see their secret code if it is a mistake or not" (screenshot of the "4-digit secret code" field on sign-up).
+
+**Done:** New `PinInput` in `src/components/auth/auth-portal.tsx`, built like `PasswordInput`: an eye button on the right switches the field between hidden and shown. Digits-only filtering, `maxLength` 4, `name="pin"` and the hint are unchanged. The button is `type="button"` (never submits) with "Show secret code" / "Hide secret code" and `aria-pressed`.
+
+**Files changed:** `src/components/auth/auth-portal.tsx`, `session.md`.
+
+**Checks:** `tsc`, lint, build passed (protected deposit block unchanged). On `/auth/register` (local `next start`): typing `12a34` keeps `1234`; the eye switches the field from password to text and back and updates its label; the button sits inside the field; screenshot shows `4 8 2 1` with the crossed-eye icon. Only console errors: the expected 401 from `/api/me` when signed out, and "An unknown error occurred when fetching the script", which is the preview pane refusing the service worker (`/sw.js` is served 200; registration errors are already caught).
+
+**Left open:** The secret code fields on the deposit and withdrawal screens have no eye; not changed. Not committed.
