@@ -1568,3 +1568,19 @@ Committed and pushed to `main` after "Yes, push to main".
 **Checks:** `tsc`, lint, build passed. Branch: Data API roles refused (`permission denied for function approve_request`), the app's role still runs every function, triggers still fire. Production: same privileges, 0009 recorded. Local server: sign-up 6th call 429 in Better Auth's shape; sign-in 11th call 429 per IP and per email (paced: Neon Auth has its own short-burst 429); session and sign-out never limited; admin sign-in 21st 429; the sign-in form shows the message (stub). Helper on the branch: 3 allowed then refused, refused not counted, 10 parallel calls let exactly 3 through. The 19 service checks pass.
 
 **Left open:** Profile, notifications, withdrawal and admin-change limits were not called signed in (the test account was signed out and no admin exists); they use the helper tested above. Test rows in `rate_events` (IPs 203.0.113.x) age out in a day. The pasted connection string includes the database password and now sits in the chat history.
+
+### 2026-12-18: Trusted domain for the live site
+
+**Request:** "Add the domain".
+
+**Done:** `neon neon-auth domain add https://zytrixtoken.vercel.app` on project `orange-bread-51302868`, branch `production`. `domain list` now shows it (it was the only entry; localhost stays allowed by the separate setting).
+
+**Left open:** Vercel had no environment variables at all (owner's screenshot). The owner adds the seven listed in section 6 for Production and redeploys; then check live sign-in. Not committed.
+
+### 2026-12-18: Live sign-in works after the Vercel variables
+
+**Request:** "I redeployed, check sign-in".
+
+**Checks (read-only, nothing created):** On zytrixtoken.vercel.app the pages return 200; `/api/auth/ok` 200 `{"ok":true}`; `/api/auth/get-session` 200 `null` when signed out; `/api/me` and `/api/admin/session` 401 (was 500). A sign-in with an address that does not exist gets Neon Auth's `INVALID_EMAIL_OR_PASSWORD` (401), and an empty sign-up gets its field errors, so requests reach Neon Auth from the live domain.
+
+**Left open:** A real sign-in on the live site (needs the owner's password), and the admin account (`scripts/admin-bootstrap.mjs`) is not created yet. Not committed.
