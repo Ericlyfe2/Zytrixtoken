@@ -77,7 +77,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   return route(async () => {
-    const admin = await requireAdmin();
+    const admin = await requireAdmin({ write: true });
     const parsed = createSchema.safeParse(await readJson(request));
     if (!parsed.success) throw new ApiError(parsed.error.issues[0]?.message ?? "The payment details are not valid.");
     const v = parsed.data;
@@ -101,7 +101,7 @@ export async function POST(request: Request) {
 /** Changes a payment account. A change of the destination is always audited. */
 export async function PATCH(request: Request) {
   return route(async () => {
-    const admin = await requireAdmin();
+    const admin = await requireAdmin({ write: true });
     const parsed = patchSchema.safeParse(await readJson(request));
     if (!parsed.success) throw new ApiError(parsed.error.issues[0]?.message ?? "The payment details are not valid.");
     const v = parsed.data;
@@ -160,7 +160,7 @@ export async function PATCH(request: Request) {
 /** Removes a payment account. Past requests keep their own values. */
 export async function DELETE(request: Request) {
   return route(async () => {
-    const admin = await requireAdmin();
+    const admin = await requireAdmin({ write: true });
     const body = await readJson(request);
     const id = typeof body.id === "string" ? body.id : "";
     if (!/^[0-9a-f-]{36}$/i.test(id)) throw new ApiError("Choose a payment method.");

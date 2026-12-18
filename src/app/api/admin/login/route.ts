@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ApiError, readJson, route } from "@/lib/server/api";
+import { ApiError, clientIp, rateLimit, readJson, route } from "@/lib/server/api";
 import { query, queryOne } from "@/lib/server/db";
 import { countRecent, recordEvent } from "@/lib/server/limits";
 import type { MemberRow } from "@/lib/server/mappers";
@@ -23,6 +23,8 @@ const schema = z.object({
  */
 export async function POST(request: Request) {
   return route(async () => {
+    // Per address too, so trying many usernames from one place is also slowed down.
+    await rateLimit(`admin-login-ip:${await clientIp()}`, 20, 15, "Too many attempts. Wait 15 minutes and try again.");
     const parsed = schema.safeParse(await readJson(request));
     if (!parsed.success) throw new ApiError("Enter your username and password.");
 

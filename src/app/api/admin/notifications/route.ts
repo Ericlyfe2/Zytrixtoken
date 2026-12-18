@@ -40,7 +40,7 @@ export async function GET() {
 /** Marks one notification or all of them as read. */
 export async function POST(request: Request) {
   return route(async () => {
-    await requireAdmin();
+    await requireAdmin({ write: true });
     const body = await readJson(request);
     if (body.all === true) {
       await query("update admin_notifications set read_at = now() where read_at is null");

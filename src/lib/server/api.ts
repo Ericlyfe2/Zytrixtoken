@@ -1,4 +1,5 @@
 import { headers } from "next/headers";
+import { takeSlot } from "./limits";
 import { sessionUser, memberRow } from "./session";
 import type { MemberRow } from "./mappers";
 
@@ -25,6 +26,22 @@ export async function route(fn: () => Promise<Response>): Promise<Response> {
     console.error("[api]", error instanceof Error ? error.message : error);
     return jsonError("Something went wrong. Try again.", 500);
   }
+}
+
+export const TOO_MANY = "Too many requests. Wait a few minutes and try again.";
+
+/** Refuses the request with 429 once `bucket` has had `max` requests in `windowMinutes`. */
+export async function rateLimit(bucket: string, max: number, windowMinutes: number, message = TOO_MANY): Promise<void> {
+  if (!(await takeSlot(bucket, max, windowMinutes))) throw new ApiError(message, 429);
+}
+
+/**
+ * The caller's IP address. On Vercel `x-forwarded-for` is written by Vercel itself,
+ * so a client cannot choose it there. Locally it is whatever the client sends.
+ */
+export async function clientIp(): Promise<string> {
+  const list = await headers();
+  return list.get("x-forwarded-for")?.split(",")[0]?.trim() || list.get("x-real-ip")?.trim() || "unknown";
 }
 
 export async function requireMember(): Promise<MemberRow> {
@@ -58,13 +75,16 @@ async function refuseCrossSite(): Promise<void> {
  * An administrator who still has the setup password can only read the session,
  * change the password and sign out.
  */
-export async function requireAdmin(options: { allowPasswordPending?: boolean } = {}): Promise<MemberRow> {
+export async function requireAdmin(options: { allowPasswordPending?: boolean; write?: boolean } = {}): Promise<MemberRow> {
   const member = await requireMember();
   if (member.role !== "admin") throw new ApiError("Not found.", 404);
   await refuseCrossSite();
   if (member.must_change_password && !options.allowPasswordPending) {
     throw new ApiError("Change your first password before using the console.", 403);
   }
+  // Changes (approvals, edits, deletes): 300 per 10 minutes per administrator.
+  // Plenty for real work; it caps the damage a stolen session or a stuck script can do.
+  if (options.write) await rateLimit(`admin-write:${member.id}`, 300, 10);
   return member;
 }
 

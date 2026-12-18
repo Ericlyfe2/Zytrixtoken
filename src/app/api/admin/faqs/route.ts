@@ -46,7 +46,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   return route(async () => {
-    const admin = await requireAdmin();
+    const admin = await requireAdmin({ write: true });
     const parsed = createSchema.safeParse(await readJson(request));
     if (!parsed.success) throw new ApiError(parsed.error.issues[0]?.message ?? "The question is not valid.");
     const v = parsed.data;
@@ -62,7 +62,7 @@ export async function POST(request: Request) {
 
 export async function PATCH(request: Request) {
   return route(async () => {
-    const admin = await requireAdmin();
+    const admin = await requireAdmin({ write: true });
     const parsed = patchSchema.safeParse(await readJson(request));
     if (!parsed.success) throw new ApiError(parsed.error.issues[0]?.message ?? "The change is not valid.");
     const v = parsed.data;
@@ -80,7 +80,7 @@ export async function PATCH(request: Request) {
 
 export async function DELETE(request: Request) {
   return route(async () => {
-    const admin = await requireAdmin();
+    const admin = await requireAdmin({ write: true });
     const parsed = z.object({ id: z.string().uuid() }).safeParse(await readJson(request));
     if (!parsed.success) throw new ApiError("Choose a question.");
     const [row] = await query<Row>("delete from faqs where id = $1 returning *", [parsed.data.id]);

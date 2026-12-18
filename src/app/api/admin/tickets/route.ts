@@ -72,7 +72,7 @@ const patchSchema = z.object({
 /** Answers a ticket or changes its state. The member sees only the reply. */
 export async function PATCH(request: Request) {
   return route(async () => {
-    const admin = await requireAdmin();
+    const admin = await requireAdmin({ write: true });
     const parsed = patchSchema.safeParse(await readJson(request));
     if (!parsed.success) throw new ApiError(parsed.error.issues[0]?.message ?? "The ticket change is not valid.");
     const v = parsed.data;

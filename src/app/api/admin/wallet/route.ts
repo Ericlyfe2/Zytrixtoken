@@ -69,7 +69,7 @@ export async function GET(request: Request) {
  */
 export async function POST(request: Request) {
   return route(async () => {
-    const admin = await requireAdmin();
+    const admin = await requireAdmin({ write: true });
     const parsed = schema.safeParse(await readJson(request));
     if (!parsed.success) throw new ApiError(parsed.error.issues[0]?.message ?? "The adjustment is not valid.");
     const { memberId, kind, amount, reason, key } = parsed.data;

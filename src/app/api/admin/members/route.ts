@@ -137,7 +137,7 @@ const patchSchema = z.object({
 /** Changes one member account and writes what changed to the audit log. */
 export async function PATCH(request: Request) {
   return route(async () => {
-    const admin = await requireAdmin();
+    const admin = await requireAdmin({ write: true });
     const parsed = patchSchema.safeParse(await readJson(request));
     if (!parsed.success) throw new ApiError(parsed.error.issues[0]?.message ?? "The member details are not valid.");
     const body = parsed.data;

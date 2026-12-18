@@ -1,4 +1,4 @@
-import { ApiError, readJson, requireMember, route, str } from "@/lib/server/api";
+import { ApiError, rateLimit, readJson, requireMember, route, str } from "@/lib/server/api";
 import { requestRef } from "@/lib/server/ids";
 import { toRequest, type RequestRow } from "@/lib/server/mappers";
 import { verifyPin } from "@/lib/server/pin";
@@ -22,6 +22,7 @@ export async function POST(request: Request) {
     if ((await countRecent(`pin:${member.id}`, 15)) >= 5) {
       throw new ApiError("Too many wrong secret codes. Wait 15 minutes and try again.", 429);
     }
+    await rateLimit(`withdraw:${member.id}`, 10, 60, "You have sent many withdrawal requests this hour. Try again later.");
 
     const body = await readJson(request);
     const amount = body.amount;

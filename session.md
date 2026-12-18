@@ -217,7 +217,8 @@ The browser store (`lib/wallet/store.ts`, `localStorage["vt-demo-db-v1"]`) and t
 - `src/lib/server/api.ts` holds `ApiError`, a `route()` wrapper that turns thrown errors into `{ ok: false, error }` JSON with the right status, `requireMember()` (401 when signed out) and `requireAdmin()` (404 for non-admins, so the admin API looks absent rather than forbidden).
 - Every member route resolves the signed-in member from the Neon Auth session (`session.ts`); the browser never sends a member ID or balance.
 - `src/lib/api/client.ts` wraps `fetch` for the screens and returns `{ ok: true, data }` or `{ ok: false, error }`, so forms show the server's message instead of throwing.
-- `src/lib/server/limits.ts` records attempts in the Postgres `rate_events` table, so the secret-code limit survives restarts and is shared by every server instance (unlike the in-memory contact-form limit).
+- `src/lib/server/limits.ts` records attempts in the Postgres `rate_events` table, so the limits survive restarts and are shared by every server instance (unlike the in-memory contact-form limit). `rateLimit()` in `api.ts` refuses with 429 (since 2026-12-17): sign-up 5 per hour per IP; sign-in 10 per 15 min per IP and per email; other auth calls (password reset, codes) 10 per 15 min per IP; admin sign-in 20 per 15 min per IP on top of 5 failures per username; profile creation 10 per hour; marking notifications read 60 per 10 min; withdrawal requests 10 per hour; admin changes (`requireAdmin({ write: true })`) 300 per 10 min per administrator. Reading the session and signing out are never limited. If the counter cannot be reached, sign-in goes through (Neon Auth has its own short-burst limit).
+- The Neon Data API is on for this database (`/rest/v1`) but the app does not use it. `0009_lock_data_api.sql` stops its `anonymous` and `authenticated` roles from running the app's functions; they have no table grants either. Turning it off would be cleaner if nothing else needs it.
 - Screenshots: `lib/wallet/image.ts` checks type and size and shrinks the picture to a JPEG of at most 1600 px before upload; the route checks the type and 5 MB limit again. The object goes to the private bucket and only its key is stored.
 
 ### Member screens
@@ -1539,3 +1540,31 @@ Committed and pushed to `main` after "Yes, push to main".
 **Checks:** `tsc`, lint and build passed ("protected deposit block unchanged"). 81 of 81 checks in Chrome with sample data: all five member screens (animations running, particles moving, background behind content), see-through cards on home and opaque cards on deposit, pause, remembered after reload and shared with the sign-in screen, play, sign-in and register screens, 375, 360 and 320 px (button on screen, clear of the menu bar and WhatsApp button), light theme, reduced motion. The admin test, 47 of 47 (its sweep name changed to `ztSpin`). Viewed the member screens in both themes and the real signed-in home page in the preview pane.
 
 **Left open:** At 320 px the member header was already 15 px wider than the screen before this change; it is unchanged. The sign-in screens log one browser `401` line for a signed-out visitor (the page asks `/api/me`); this was already so. Speed on a low-end phone was not measured. Not committed.
+
+### 2026-12-17: Committed and pushed the Neon and background work
+
+**Request:** "Commit the working tree changes with a sensible message", then "push all".
+
+**Done:** Committed everything as `3a48a28` (no secrets in the staged diff; env files and backups are ignored) and pushed `main` (`67f54f5..3a48a28`, no force). Vercel built it at 01:22 UTC. The live pages `/`, `/auth/login` and `/admin/login` return 200 and the new background styles are in the live stylesheet.
+
+**Checks:** `/api/admin/session`, `/api/auth/get-session` and `/api/me` still return 500 on the live site.
+
+**Left open:** Vercel still needs the new environment variables (`NEON_AUTH_BASE_URL`, `NEON_AUTH_COOKIE_SECRET`, `DATABASE_URL` and the `AWS_*` set) for Production, then a redeploy; the new Neon Auth also needs `https://zytrixtoken.vercel.app` as a trusted domain. This entry is not committed.
+
+
+### 2026-12-18: Rate limits, and the Data API locked out of the app's functions
+
+**Request:** "wire this up in the project" (a pasted `DATABASE_URL`, the Data API URL, `@neondatabase/neon-js` and a Vite client snippet) "and add logic and rate limit to it". The owner then chose "Server-side only".
+
+**Found:** The pasted database is the one `.env.local` already uses, so nothing needed wiring. The Data API is on (schema `public`). Its roles had no table grants (no-token requests get 401), but every app function, including `approve_request` and `adjust_wallet`, was executable by them through Postgres's default grant to PUBLIC. The snippet was not used: `import.meta.env.VITE_*` is undefined in Next.js, `@neondatabase/neon-js` is an older beta (now `@neon/neon-js`), and it would add a second auth client.
+
+**Done:**
+- `limits.ts`: `takeSlot()` counts and checks in one statement; refused requests are not counted. `api.ts`: `rateLimit()`, `clientIp()`, and `requireAdmin({ write: true })`.
+- Limits on the auth proxy, admin sign-in, profile, notifications, withdrawals and the 16 admin change handlers (numbers in section 5).
+- `db/migrations/0009_lock_data_api.sql`: revokes EXECUTE on the app's functions from PUBLIC, `anonymous` and `authenticated`, and makes later functions start closed. Tried first on a one-day branch `lock-data-api-test` (`br-plain-shadow-bdy9amnn`, expires 2026-12-19), then applied to `production`.
+
+**Files changed:** `src/lib/server/{limits,api}.ts`, `src/app/api/auth/[...path]/route.ts`, `src/app/api/{profile,me/notifications,withdrawals,admin/login}/route.ts`, 11 admin route files, `db/migrations/0009_lock_data_api.sql` (new), `README.md`, `session.md`.
+
+**Checks:** `tsc`, lint, build passed. Branch: Data API roles refused (`permission denied for function approve_request`), the app's role still runs every function, triggers still fire. Production: same privileges, 0009 recorded. Local server: sign-up 6th call 429 in Better Auth's shape; sign-in 11th call 429 per IP and per email (paced: Neon Auth has its own short-burst 429); session and sign-out never limited; admin sign-in 21st 429; the sign-in form shows the message (stub). Helper on the branch: 3 allowed then refused, refused not counted, 10 parallel calls let exactly 3 through. The 19 service checks pass.
+
+**Left open:** Profile, notifications, withdrawal and admin-change limits were not called signed in (the test account was signed out and no admin exists); they use the helper tested above. Test rows in `rate_events` (IPs 203.0.113.x) age out in a day. The pasted connection string includes the database password and now sits in the chat history.

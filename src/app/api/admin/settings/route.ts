@@ -14,7 +14,7 @@ const bool = (value: unknown): boolean | null => (typeof value === "boolean" ? v
  */
 export async function PUT(request: Request) {
   return route(async () => {
-    const admin = await requireAdmin();
+    const admin = await requireAdmin({ write: true });
     const body = await readJson(request);
     const current = await readSettings();
 

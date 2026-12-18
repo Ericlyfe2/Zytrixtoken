@@ -88,7 +88,7 @@ function validateSplit(pay: number, credit: number) {
 /** Adds a package. Pay and credit are independent; the difference is promo credit. */
 export async function POST(request: Request) {
   return route(async () => {
-    const admin = await requireAdmin();
+    const admin = await requireAdmin({ write: true });
     const parsed = createSchema.safeParse(await readJson(request));
     if (!parsed.success) throw new ApiError(parsed.error.issues[0]?.message ?? "Enter valid package amounts.");
     const data = parsed.data;
@@ -126,7 +126,7 @@ export async function POST(request: Request) {
 /** Edits a package. Past requests keep their own snapshot, so history stays true. */
 export async function PATCH(request: Request) {
   return route(async () => {
-    const admin = await requireAdmin();
+    const admin = await requireAdmin({ write: true });
     const parsed = patchSchema.safeParse(await readJson(request));
     if (!parsed.success) throw new ApiError(parsed.error.issues[0]?.message ?? "The package change is not valid.");
     const data = parsed.data;
@@ -181,7 +181,7 @@ export async function PATCH(request: Request) {
 /** Removes a package. Older requests keep their own snapshot, so nothing breaks. */
 export async function DELETE(request: Request) {
   return route(async () => {
-    const admin = await requireAdmin();
+    const admin = await requireAdmin({ write: true });
     const body = await readJson(request);
     const id = typeof body.id === "string" ? body.id : "";
     if (!/[0-9a-f-]{36}/i.test(id)) throw new ApiError("Choose a package.");

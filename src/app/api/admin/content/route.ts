@@ -48,7 +48,7 @@ export async function GET() {
 /** Saves the editable copy. Empty value means "use the built-in text". */
 export async function PUT(request: Request) {
   return route(async () => {
-    const admin = await requireAdmin();
+    const admin = await requireAdmin({ write: true });
     const parsed = schema.safeParse(await readJson(request));
     if (!parsed.success) throw new ApiError(parsed.error.issues[0]?.message ?? "The content is not valid.");
     const value = parsed.data;

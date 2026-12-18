@@ -1,4 +1,4 @@
-import { ApiError, readJson, route, str } from "@/lib/server/api";
+import { ApiError, rateLimit, readJson, route, str } from "@/lib/server/api";
 import { memberData } from "@/lib/server/data";
 import { query, queryOne } from "@/lib/server/db";
 import { walletId as newWalletId } from "@/lib/server/ids";
@@ -17,6 +17,7 @@ export async function POST(request: Request) {
   return route(async () => {
     const user = await sessionUser();
     if (!user) throw new ApiError("Please sign in.", 401);
+    await rateLimit(`profile:${user.id}`, 10, 60);
 
     const existing = await memberRow();
     if (existing) return Response.json(await memberData(existing));
