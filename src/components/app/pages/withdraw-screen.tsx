@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { CheckCircle2, Lock, Phone, Wallet } from "lucide-react";
 import { btnGhost, btnHighlight, Eyebrow, Field, FormMessage, HeroCard, inputClass, Panel, withIcon } from "@/components/app/ui";
+import { SecretCodeInput } from "@/components/app/secret-code-input";
 import { useUser } from "@/components/app/user-shell";
 import { cn } from "@/lib/utils";
 import { api } from "@/lib/api/client";
@@ -124,17 +125,7 @@ export function WithdrawScreen() {
           </Field>
 
           <Field label="4-digit secret code" icon={Lock} htmlFor="pin">
-            <input
-              id="pin"
-              type="password"
-              inputMode="numeric"
-              autoComplete="off"
-              maxLength={4}
-              value={pin}
-              onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
-              placeholder="••••"
-              className={cn(inputClass, withIcon, "tracking-[0.5em]")}
-            />
+            <SecretCodeInput value={pin} onChange={setPin} />
           </Field>
 
           {error ? <FormMessage tone="error">{error}</FormMessage> : null}

@@ -1596,3 +1596,15 @@ Committed and pushed to `main` after "Yes, push to main".
 **Checks:** `tsc`, lint, build passed (protected deposit block unchanged). On `/auth/register` (local `next start`): typing `12a34` keeps `1234`; the eye switches the field from password to text and back and updates its label; the button sits inside the field; screenshot shows `4 8 2 1` with the crossed-eye icon. Only console errors: the expected 401 from `/api/me` when signed out, and "An unknown error occurred when fetching the script", which is the preview pane refusing the service worker (`/sw.js` is served 200; registration errors are already caught).
 
 **Left open:** The secret code fields on the deposit and withdrawal screens have no eye; not changed. Not committed.
+
+### 2026-12-18: Show/hide eye on the deposit and withdrawal secret code
+
+**Request:** "add the eye to the deposit and withdrawal secret code too".
+
+**Done:** New shared `SecretCodeInput` (`src/components/app/secret-code-input.tsx`): digits only, 4 long, `id="pin"`, eye button on the right ("Show secret code" / "Hide secret code", `aria-pressed`, `type="button"`). The deposit and withdrawal screens use it in place of their own input; their `pin` state and submit code are unchanged. The deposit field sits after `PROTECTED-DEPOSIT-DETAILS-END`, so the locked block is untouched (`npm run protect`: unchanged). The sign-up form keeps its own `PinInput` (it reads the value from the form, not from state).
+
+**Files changed:** `src/components/app/secret-code-input.tsx` (new), `src/components/app/pages/deposit-screen.tsx`, `src/components/app/pages/withdraw-screen.tsx`, `session.md`.
+
+**Checks:** `tsc`, lint, build passed. Headless Chrome against local `next start` with the mocked API (no database): deposit at 390 and 1280 px, withdrawal at 390 px. Typing `12a34` gives `1234`; hidden at first; the eye shows and hides the code and keeps the value; the eye sits inside the field; no console errors. 21 of 21 passed.
+
+**Left open:** Not tried with a real signed-in member. Not committed.
