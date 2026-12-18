@@ -1608,3 +1608,27 @@ Committed and pushed to `main` after "Yes, push to main".
 **Checks:** `tsc`, lint, build passed. Headless Chrome against local `next start` with the mocked API (no database): deposit at 390 and 1280 px, withdrawal at 390 px. Typing `12a34` gives `1234`; hidden at first; the eye shows and hides the code and keeps the value; the eye sits inside the field; no console errors. 21 of 21 passed.
 
 **Left open:** Not tried with a real signed-in member. Not committed.
+
+### 2026-12-18: Admin account request (handed to the owner)
+
+**Request:** create the admin account with username `ericlyfe2` and a password given in chat, "and add logic to it".
+
+**Found:** `scripts/admin-bootstrap.mjs` already holds the logic: it creates the Neon Auth user, adds the member row with `role = 'admin'` and `must_change_password = true`, is safe to run again, and never resets a password. It also needs an email and a phone, which were not given. The username passes `validateUsername`. Admin sign-in is limited (5 failures per username, 20 tries per IP per 15 minutes).
+
+**Done:** No account created by the agent: the owner runs the script and types the password at a hidden prompt, so it is not stored in a file or shell history. No code changed.
+
+**Left open:** The owner runs the command, then signs in at `/admin/login` and sets a new password (the console requires it after the first sign-in).
+
+### 2026-12-18: Admin account created; SSL warning removed from the scripts
+
+**Request:** "fix this error" (the owner's bootstrap output: it had succeeded, then printed pg's SSL-mode warning).
+
+**Found:** The owner ran `admin-bootstrap.mjs` (the earlier failure was the placeholder phone). Read-only check of `production`: member `ericlyfe2`, role admin, status active, `must_change_password` true, linked to its Neon Auth user; 1 admin in total. Live `/api/admin/login` with a wrong password answers 401 "Username or password is not correct." (this counted as 1 of the 5 failures allowed per 15 minutes).
+
+**Done:** The five database scripts (`admin-bootstrap`, `admin-browser`, `admin-e2e`, `db-migrate`, `e2e`) turn `sslmode=require` into `verify-full` before connecting, as `src/lib/server/db.ts` does. Same certificate checks, no warning.
+
+**Files changed:** `scripts/{admin-bootstrap,admin-browser,admin-e2e,db-migrate,e2e}.mjs`, `session.md`.
+
+**Checks:** `node --check` on every script, `eslint scripts`: clean. `db-migrate.mjs` against production (all applied, so read-only): no warning. `admin-bootstrap.mjs` with no phone stops at its first check, as before.
+
+**Left open:** The owner signs in at `/admin/login` and sets a new password. Not committed.

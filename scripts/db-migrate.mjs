@@ -31,7 +31,7 @@ if (!url) {
 
 const dir = path.join(root, "db", "migrations");
 const files = (await readdir(dir)).filter((f) => f.endsWith(".sql")).sort();
-const client = new pg.Client({ connectionString: url });
+const client = new pg.Client({ connectionString: url?.replace(/([?&]sslmode=)require\b/, "$1verify-full") });
 await client.connect();
 
 await client.query(

@@ -83,7 +83,7 @@ const memberPhone = `055${stamp.slice(-7)}`;
 const password = "Admin-e2e-pass-1";
 const pin = "1234";
 
-const client = new Client({ connectionString: process.env.DATABASE_URL });
+const client = new Client({ connectionString: process.env.DATABASE_URL?.replace(/([?&]sslmode=)require\b/, "$1verify-full") });
 await client.connect();
 
 const ids = { admin: null, member: null, method: null };

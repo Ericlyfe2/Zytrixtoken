@@ -61,7 +61,7 @@ async function main() {
   const authUser = await ensureAuthUser(baseUrl, email, password);
   console.log(`auth: user ${authUser.id} is ready for ${email}`);
 
-  const pool = new Pool({ connectionString: databaseUrl, max: 2 });
+  const pool = new Pool({ connectionString: databaseUrl?.replace(/([?&]sslmode=)require\b/, "$1verify-full"), max: 2 });
   try {
     const existing = await pool.query("select id, role, phone, email from members where email = $1 or phone = $2", [email, phone]);
     const found = existing.rows[0];

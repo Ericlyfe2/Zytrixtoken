@@ -150,7 +150,7 @@ const forbiddenSettings = await member.json("/api/admin/settings", "PUT", { depo
 check("admin: a member cannot change the settings", forbiddenSettings.status === 404, `status ${forbiddenSettings.status}`);
 
 /* ---------- 3. promote the second account to admin ---------- */
-const client = new pg.Client({ connectionString: process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL });
+const client = new pg.Client({ connectionString: (process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL)?.replace(/([?&]sslmode=)require\b/, "$1verify-full") });
 await client.connect();
 await client.query("update members set role = 'admin' where email = $1", [adminEmail]);
 const promoted = await client.query("select role from members where email = $1", [adminEmail]);

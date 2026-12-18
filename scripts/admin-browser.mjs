@@ -65,7 +65,7 @@ function client() {
 }
 const json = (body) => ({ method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 
-const db = new pg.Client({ connectionString: process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL });
+const db = new pg.Client({ connectionString: (process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL)?.replace(/([?&]sslmode=)require\b/, "$1verify-full") });
 await db.connect();
 const ids = {};
 const originalFaqIds = (await db.query("select id from faqs")).rows.map((r) => r.id);
