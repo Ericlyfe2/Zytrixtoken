@@ -1,9 +1,14 @@
+import { getAuth } from "@/lib/server/auth";
+
 /**
- * Server-side email and password sign-in for the administrator screen.
+ * Server-side email and password sign-in, used by the username/phone and admin sign-in routes.
  *
- * It calls this app's own auth proxy with the browser origin, so Neon Auth checks the
- * password exactly as it does for a member. The proxy answers with the session cookie,
- * and the route that called this helper returns those cookie headers to the browser.
+ * It hands the request straight to the Neon Auth handler (the same one behind
+ * /api/auth/[...path]), so Neon Auth checks the password exactly as it does for an email
+ * sign-in, and answers with the session cookie that the calling route returns to the browser.
+ * It runs in the same process on purpose: a fetch to our own URL would arrive from the
+ * server's address, so every visitor would share one per-address limit. The calling route
+ * applies the sign-in limits itself, with the visitor's real address.
  */
 export interface SignInResult {
   ok: boolean;
@@ -13,14 +18,19 @@ export interface SignInResult {
 
 export async function signIn(email: string, password: string, request: Request): Promise<SignInResult> {
   const origin = new URL(request.url).origin;
+  const headers = new Headers({ "content-type": "application/json", origin, cookie: request.headers.get("cookie") ?? "" });
+  for (const name of ["user-agent", "x-forwarded-for", "x-real-ip"]) {
+    const value = request.headers.get(name);
+    if (value) headers.set(name, value);
+  }
   let response: Response;
   try {
-    response = await fetch(`${origin}/api/auth/sign-in/email`, {
+    const inner = new Request(`${origin}/api/auth/sign-in/email`, {
       method: "POST",
-      headers: { "content-type": "application/json", origin, cookie: request.headers.get("cookie") ?? "" },
+      headers,
       body: JSON.stringify({ email, password }),
-      redirect: "manual",
     });
+    response = await getAuth().handler().POST(inner, { params: Promise.resolve({ path: ["sign-in", "email"] }) });
   } catch {
     return { ok: false, message: "The sign-in service did not answer.", setCookies: [] };
   }

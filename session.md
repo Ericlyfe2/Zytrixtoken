@@ -148,7 +148,7 @@ Outside the repository, the parent folder holds screenshots (`*.png`) and `.play
 | Route | Source | What it shows |
 |---|---|---|
 | `/` | `components/landing/landing-page.tsx` | Landing page: hero, sign-in buttons, four-step explainer |
-| `/auth/login`, `/auth/register` | `components/auth/auth-portal.tsx` | Sign in (email + password) / create account (username, phone, email, password twice, 4-digit secret code), shown as one card. Signed-in visitors are sent to `/user/home` |
+| `/auth/login`, `/auth/register` | `components/auth/auth-portal.tsx` | Sign in (email, phone number or username + password; a value without `@` goes to `POST /api/login`) / create account (username, phone, email, password twice, 4-digit secret code), shown as one card. Signed-in visitors are sent to `/user/home` |
 | `/user` | redirect | Goes to `/user/home` |
 | `/user/home` | `pages/home-screen.tsx` | Balance, wallet ID (copy), request count, account, quick actions, latest requests |
 | `/user/deposit` | `pages/deposit-screen.tsx` | Package picker showing what is paid and credited, token number, secret code, phone, screenshot (preview), submit |
@@ -161,6 +161,7 @@ Outside the repository, the parent folder holds screenshots (`*.png`) and `.play
 | `/offline`, 404 | `offline/page.tsx`, `not-found.tsx` | Fallbacks |
 | `/api/auth/[...path]` | `app/api/auth/[...path]/route.ts` | Neon Auth proxy: sign-up, sign-in, session, sign-out |
 | `GET /api/me` | `app/api/me/route.ts` | Signed-in member, packages, settings, own requests |
+| `POST /api/login` | `app/api/login/route.ts` | Sign-in by phone (0XXXXXXXXX, +233, 233, spaces allowed; matched against the stored phone in any of those forms), username (any capitals) or email, for members and admins. Finds the email on the server, Neon Auth checks the password through `signIn()` in the same process, one generic error for unknown account and wrong password. Limits: `auth-sign-in:<ip>` and `auth-sign-in-email:<email>` 10 per 15 min (the same buckets as the email sign-in), and 5 failures per typed phone/username/email per 15 min |
 | `POST /api/profile` | `app/api/profile/route.ts` | Creates the `members` row after sign-up (username, phone, secret code) |
 | `POST /api/deposits` | `app/api/deposits/route.ts` | Deposit request with token number, secret code and screenshot |
 | `POST /api/withdrawals` | `app/api/withdrawals/route.ts` | Withdrawal request (holds the amount at once) |
@@ -1660,3 +1661,46 @@ Committed and pushed to `main` after "Yes, push to main".
 **Checks:** `node --check public/sw.js` passes. A Node simulation with `fetch` always failing and an empty cache: a navigation to `/auth/login` gets a 503 `Response`, another GET gets `Response.error()`; neither is `undefined`. Not run: `npm run build`, a real browser (the old worker stays active until the page is reloaded twice or "Update on reload" is ticked in DevTools > Application > Service Workers).
 
 **Left open:** If the owner still sees the sign-in page fail while online, the cause is something else (the new worker has to be active first); check the Network tab for `/auth/login`. Not committed.
+
+### 2026-12-20: "it didnt work" on the live sign-in page
+
+**Request:** Screenshot of `https://zytrixtoken.vercel.app/auth/login` with the username `nicklaus4lyfe30` typed and "Username or password is not correct.", plus console lines: 401 on `/api/me`, 422 on `/api/auth/sign-up/email`, 401 on `/api/admin/login`.
+
+**Found:** The page loads and the service worker error from earlier today is gone from the console. A value with no `@` is treated as an admin username and sent to `POST /api/admin/login`. The only admin recorded (2026-12-18 entry) is `ericlyfe2`, so `nicklaus4lyfe30` is refused with 401, as designed. The 422 from sign-up is Neon Auth refusing a sign-up, most often because the email already has an account (not confirmed: the response body was not shown). A read-only database query to confirm the admin list was refused by the session's permission check, so this rests on the earlier log.
+
+**Done:** Explained. No code changed.
+
+**Left open:** The owner signs in with `ericlyfe2` (admin) or with the member's email address; if `nicklaus4lyfe30` should be an admin, `scripts/admin-bootstrap.mjs` has to be run for it. Not committed.
+
+### 2026-12-20: Members can sign in with their username
+
+**Request:** "i am here what next, make sure you fix the error such that users can log in" (screenshot of the admin Members page: `nicklaus4lyfe30`, `ericlyfe2`, the closed test member).
+
+**Cause:** On `/auth/login` a value without `@` was sent to `POST /api/admin/login`, which only accepts administrators. A member who typed a username (like `nicklaus4lyfe30`) always got "Username or password is not correct.", even with the right password.
+
+**Done:**
+- New `POST /api/login` (`src/app/api/login/route.ts`): finds the member by username (any capitals), signs in with that account's email through the existing `signIn()` helper, so Neon Auth still checks the password and sets the cookie. The email never reaches the browser. Unknown user and wrong password give the same 401 message. Limits: 5 failures per username and 20 tries per IP per 15 minutes (`rate_events`). Admin sign-ins write the same `admin_login` audit row as before. Returns the role, so the form sends admins to `/admin` and members to `/user/home`.
+- `auth-portal.tsx` uses it for every username sign-in; the label is now "Email or username" and the intro says email or username. Email sign-in is unchanged. `/api/admin/login` and `/admin/login` are unchanged.
+- `api.loginWithUsername` added to `src/lib/api/client.ts`. Sections 4 updated.
+
+**Files changed:** `src/app/api/login/route.ts` (new), `src/components/auth/auth-portal.tsx`, `src/lib/api/client.ts`, `session.md`.
+
+**Checks:** `tsc`, lint, build passed (protected deposit block unchanged; build lists `/api/login`). Local `next start` on port 3127: empty body 400 with "Enter your username and password."; unknown username 401; a real username with a wrong password 401 and no cookie; in the browser pane the form shows "Email or username" and a username sign-in calls `/api/login` and shows the error. **A successful username sign-in was not tried**: it needs a real password. It uses the same `signIn()` helper that the live admin sign-in already uses. These tests added a few failure rows to `rate_events` (they age out).
+
+**Left open:** Not committed or deployed. After deploying, sign in as `nicklaus4lyfe30` with its password to confirm.
+
+### 2026-12-20: Sign in with phone number, username or email
+
+**Request:** "make it such that a user can login with their phone numbers or login with their username or login with their email and make no mistakes".
+
+**Done:**
+- `POST /api/login` now takes `{ identifier, password }`. With an `@` it finds the member by email; otherwise by phone and by username. A phone is accepted as `0XXXXXXXXX`, `+233XXXXXXXXX` or `233XXXXXXXXX`, with spaces or dashes, and matched against the stored phone in any of those forms (the admin bootstrap stores digits only, the admin edit allows `+`). A phone-shaped value is also checked as a username (usernames may be all digits); if both match different accounts, the password decides. Unknown account and wrong password give the same 401 "The details you entered are not correct."
+- **Found and fixed while doing it:** `signIn()` in `src/lib/server/sign-in.ts` called the app's own `/api/auth/sign-in/email` over HTTP. On Vercel that call arrives from the server's address, so every username (and admin) sign-in would have shared one 10-per-15-minutes limit and soon been refused for everyone. It now calls the Neon Auth handler in the same process, passing the visitor's origin, cookie, user agent and forwarded address, and `/api/login` applies the sign-in limits itself with the visitor's real address (same buckets as the email sign-in). `/api/admin/login` uses the same helper and keeps its own limits.
+- Sign-in form: label "Email, phone or username", placeholder to match, a person icon, plain text keyboard (not the email keyboard) on sign-in, and a clear message for an empty field. Email sign-in in the browser is unchanged (it still goes through `authClient`, so an account without a wallet still gets "This account has no wallet").
+- `api.loginWithIdentifier` replaces `loginWithUsername` in `src/lib/api/client.ts`. Section 4 updated.
+
+**Files changed:** `src/app/api/login/route.ts`, `src/lib/server/sign-in.ts`, `src/components/auth/auth-portal.tsx`, `src/lib/api/client.ts`, `session.md`.
+
+**Checks:** `tsc`, lint, build passed (protected deposit block unchanged). Local `next start` on port 3127 against the `production` database, with a throwaway member signed up through the app: sign-in **succeeded** (200, role member, `/api/me` returned that member) by phone `0XXXXXXXXX`, phone with spaces, `+233…`, `233…`, username, username in capitals, and email through the server route; the browser's email sign-in also succeeded. Wrong password 401 with no cookie; unknown username 401; empty body 400; repeated tries reach 429 (the 10-per-15-min limit, first hit by the test itself). `/api/admin/login` still answers 401 for a non-admin. The form was looked at in the browser pane.
+
+**Left open:** The throwaway member `lc_f8ef48` (`login.check.f8ef48@example.com`, phone 0202244703) is in the `production` database and should be closed or removed; it has no money or requests. Test rows in `rate_events` age out. Not committed or deployed.

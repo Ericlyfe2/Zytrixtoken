@@ -8,7 +8,6 @@ import { AmbientBackground, MotionToggle, useBackgroundMotion } from "@/componen
 import { BrandLogo, LogoMark } from "@/components/app/brand";
 import { btnHighlight, btnPrimary, Eyebrow, Field, FormMessage, inputClass, withIcon } from "@/components/app/ui";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
-import { adminLoginApi } from "@/lib/admin/api";
 import { api } from "@/lib/api/client";
 import { authClient } from "@/lib/auth/client";
 import { cn } from "@/lib/utils";
@@ -108,13 +107,14 @@ export function AuthPortal({ mode }: { mode: Mode }) {
 
     const email = get("email").toLowerCase();
     const password = String(form.get("password") ?? "");
-    // Without an "@", a sign-in is an administrator using their username.
-    const adminName = !register && email && !email.includes("@") ? email : null;
-    if (!adminName && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+    // Without an "@", a sign-in is a phone number or a username (members and administrators).
+    const loginName = !register && email && !email.includes("@") ? get("email") : null;
+    if (!register && !email) return setError("Enter your email, phone number or username.");
+    if (!loginName && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
       setError("Enter a valid email address, like you@example.com.");
       return;
     }
-    if (adminName && !password) return setError("Enter your password.");
+    if (!register && !password) return setError("Enter your password.");
 
     if (register) {
       const usernameError = validateUsername(get("username"));
@@ -130,14 +130,14 @@ export function AuthPortal({ mode }: { mode: Mode }) {
     setPending(true);
     try {
       let destination = "/user/home";
-      if (adminName) {
-        // The server checks the password and the admin role, and limits wrong tries.
-        const result = await adminLoginApi.login(adminName, password);
+      if (loginName) {
+        // The server finds the account's email, lets Neon Auth check the password and limits wrong tries.
+        const result = await api.loginWithIdentifier(loginName, password);
         if (!result.ok) {
           setError(result.error);
           return;
         }
-        destination = "/admin";
+        destination = homeFor(result.value.role);
       } else if (register) {
         await authClient.signUp.email({ email, password, name: get("username") });
         const profile = await api.createProfile({ username: get("username"), phone: get("phone"), pin: get("pin") });
@@ -198,7 +198,7 @@ export function AuthPortal({ mode }: { mode: Mode }) {
           <p className="mt-3 text-sm leading-6 text-text-muted">
             {register
               ? "Your wallet and its unique wallet ID are created automatically after successful registration."
-              : "Sign in with your email address and password. Administrators can use their username."}
+              : "Sign in with your email address, phone number or username, and your password."}
           </p>
 
           <form onSubmit={onSubmit} noValidate className="mt-7 space-y-5">
@@ -208,8 +208,8 @@ export function AuthPortal({ mode }: { mode: Mode }) {
               </Field>
             ) : null}
 
-            <Field label={register ? "Email address" : "Email or admin username"} icon={Mail} htmlFor="email">
-              <input id="email" name="email" type={register ? "email" : "text"} inputMode="email" autoCapitalize="none" spellCheck={false} autoComplete={register ? "email" : "username"} required placeholder="you@example.com" className={cn(inputClass, withIcon)} />
+            <Field label={register ? "Email address" : "Email, phone or username"} icon={register ? Mail : User} htmlFor="email">
+              <input id="email" name="email" type={register ? "email" : "text"} inputMode={register ? "email" : "text"} autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete={register ? "email" : "username"} required placeholder={register ? "you@example.com" : "Email, phone number or username"} className={cn(inputClass, withIcon)} />
             </Field>
 
             {register ? (
