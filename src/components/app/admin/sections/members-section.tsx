@@ -575,8 +575,8 @@ function SummaryCard({ label, value, hint }: { label: string; value: string; hin
 
 /**
  * Shows the member's current password, decrypted on the server for administrators only.
- * Accounts created before the encrypted password view existed show "Not recorded yet"
- * until the member next signs in or an administrator resets the password.
+ * Accounts created before the encrypted password view existed show the Reset password
+ * action (or a dash for administrators) until a password is set.
  */
 function PasswordField({
   password,
@@ -625,20 +625,17 @@ function PasswordField({
               </span>
             ) : null}
           </>
+        ) : role !== "admin" ? (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onReset}
+            className="inline-flex items-center gap-1 rounded-md text-xs font-semibold text-[#2563EB] transition-colors hover:text-[#1D4ED8] hover:underline disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            <KeyRound size={12} aria-hidden="true" /> Reset password
+          </button>
         ) : (
-          <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-            <span className="text-text-muted">Not recorded yet</span>
-            {role !== "admin" ? (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={onReset}
-                className="inline-flex items-center gap-1 rounded-md text-xs font-semibold text-[#2563EB] transition-colors hover:text-[#1D4ED8] hover:underline disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                <KeyRound size={12} aria-hidden="true" /> Reset password
-              </button>
-            ) : null}
-          </span>
+          <span className="text-text-muted">—</span>
         )}
       </dd>
     </div>
