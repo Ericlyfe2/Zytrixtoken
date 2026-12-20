@@ -1,6 +1,6 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Ban, CheckCircle2, Download, Pencil, Search, Wallet } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Ban, CheckCircle2, Copy, Download, KeyRound, Pencil, Search, Wallet } from "lucide-react";
 import { adminApi, qs, type MemberDetailResponse, type MemberListResponse } from "@/lib/admin/api";
 import type { AdminMemberRow } from "@/lib/admin/types";
 import { formatDateTime, formatMoney } from "@/lib/wallet/format";
@@ -19,7 +19,6 @@ import {
   Td,
   Th,
   button,
-  buttonDanger,
   buttonQuiet,
   input,
   useToast,
@@ -210,6 +209,23 @@ function MemberDetail({ id, onClose, onChanged, onOpenWallet }: { id: string; on
   const [note, setNote] = useState("");
   const [edit, setEdit] = useState<{ username: string; phone: string } | null>(null);
   const [suspendOpen, setSuspendOpen] = useState(false);
+  const [resetOpen, setResetOpen] = useState(false);
+  // Shown once after a reset, then gone when the panel closes. Never stored or reloaded.
+  const [tempPassword, setTempPassword] = useState<string | null>(null);
+
+  async function resetPassword() {
+    setBusy(true);
+    const result = await adminApi.resetMemberPassword(id);
+    setBusy(false);
+    setResetOpen(false);
+    if (!result.ok) {
+      toast.push("error", result.error);
+      return;
+    }
+    setTempPassword(result.value.temporaryPassword);
+    toast.push("success", "Password reset. The member was signed out everywhere.");
+    await load();
+  }
 
   const load = useCallback(async () => {
     const result = await adminApi.member(id);
@@ -236,59 +252,79 @@ function MemberDetail({ id, onClose, onChanged, onOpenWallet }: { id: string; on
     onChanged();
   }
 
+  function copyTempPassword() {
+    if (!tempPassword) return;
+    void navigator.clipboard?.writeText(tempPassword).then(
+      () => toast.push("success", "Copied."),
+      () => toast.push("error", "Copy did not work. Select the password and copy it."),
+    );
+  }
+
   const member = data?.member;
 
   return (
-    <Modal title={member ? member.username : "Member"} onClose={onClose}>
+    <Modal
+      title={member ? member.username : "Member"}
+      onClose={onClose}
+      className="zt-member-panel max-w-[760px] rounded-t-3xl bg-surface shadow-2xl sm:rounded-2xl"
+      headerClassName="border-b border-border bg-surface px-6 py-5 sm:px-8 sm:py-6"
+      titleClassName="font-sans text-2xl font-bold leading-tight tracking-[-0.02em] text-text sm:text-[26px]"
+      closeClassName="rounded-[10px] border border-border bg-surface text-text-muted transition-colors hover:rotate-0 hover:bg-surface-soft hover:text-text"
+      bodyClassName="bg-surface p-6 sm:p-8"
+    >
       {error ? <ErrorBox message={error} onRetry={() => void load()} /> : null}
       {!member ? (
         <Loading label="Loading the member…" />
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-5">
+          {/* Summary cards: BALANCE, DEPOSITS, WITHDRAWALS, PROMO CREDIT. */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-xl border border-border bg-background p-3">
-              <p className="text-[0.65rem] font-bold uppercase text-text-muted">Balance</p>
-              <p className="font-display text-lg font-extrabold text-text">{formatMoney(member.balance)}</p>
-              {member.promoBalance > 0 ? (
-                <p className="text-xs text-amber-700 dark:text-amber-400">{formatMoney(member.promoBalance)} promo (not withdrawable)</p>
-              ) : null}
-            </div>
-            <div className="rounded-xl border border-border bg-background p-3">
-              <p className="text-[0.65rem] font-bold uppercase text-text-muted">Deposits</p>
-              <p className="font-display text-lg font-extrabold text-text">{formatMoney(member.depositsTotal)}</p>
-            </div>
-            <div className="rounded-xl border border-border bg-background p-3">
-              <p className="text-[0.65rem] font-bold uppercase text-text-muted">Withdrawals</p>
-              <p className="font-display text-lg font-extrabold text-text">{formatMoney(member.withdrawalsTotal)}</p>
-            </div>
-            <div className="rounded-xl border border-border bg-background p-3">
-              <p className="text-[0.65rem] font-bold uppercase text-text-muted">Promo credit</p>
-              <p className="font-display text-lg font-extrabold text-text">{formatMoney(member.promoBalance)}</p>
-              <p className="text-[0.65rem] text-text-muted">Not withdrawable</p>
-            </div>
+            <SummaryCard label="BALANCE" value={formatMoney(member.balance)} />
+            <SummaryCard label="DEPOSITS" value={formatMoney(member.depositsTotal)} />
+            <SummaryCard label="WITHDRAWALS" value={formatMoney(member.withdrawalsTotal)} />
+            <SummaryCard label="PROMO CREDIT" value={formatMoney(member.promoBalance)} hint="Not withdrawable" />
           </div>
 
-          <div className="flex flex-wrap gap-1.5">
-            <button type="button" onClick={onOpenWallet} className={cn(button, "py-2")}>
-              <Wallet size={14} aria-hidden="true" /> Adjust wallet
+          {/* Actions: Adjust wallet, Suspend (or Reactivate), Edit profile. */}
+          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+            <button
+              type="button"
+              onClick={onOpenWallet}
+              className="inline-flex h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#F5B800] px-5 text-sm font-semibold text-[#111827] transition hover:bg-[#E7AD00] active:scale-[0.98]"
+            >
+              <Wallet size={16} aria-hidden="true" /> Adjust wallet
             </button>
             {member.status === "active" ? (
-              <button type="button" onClick={() => setSuspendOpen(true)} className={cn(buttonDanger, "py-2")}>
-                <Ban size={14} aria-hidden="true" /> Suspend
+              <button
+                type="button"
+                onClick={() => setSuspendOpen(true)}
+                className="inline-flex h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#FEE2E2] px-5 text-sm font-semibold text-[#DC2626] transition hover:bg-[#FDD5D5] active:scale-[0.98]"
+              >
+                <Ban size={16} aria-hidden="true" /> Suspend
               </button>
             ) : (
-              <button type="button" disabled={busy} onClick={() => void patch({ id, status: "active" }, "Account reactivated.")} className={cn(buttonQuiet, "py-2")}>
-                <CheckCircle2 size={14} aria-hidden="true" /> Reactivate
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void patch({ id, status: "active" }, "Account reactivated.")}
+                className="inline-flex h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-emerald-50 px-5 text-sm font-semibold text-emerald-700 transition hover:bg-emerald-100 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <CheckCircle2 size={16} aria-hidden="true" /> Reactivate
               </button>
             )}
-            <button type="button" disabled={busy} onClick={() => setEdit(edit ? null : { username: member.username, phone: member.phone })} className={cn(buttonQuiet, "py-2")}>
-              <Pencil size={14} aria-hidden="true" /> Edit profile
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => setEdit(edit ? null : { username: member.username, phone: member.phone })}
+              className="inline-flex h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-border bg-surface px-5 text-sm font-semibold text-text transition hover:bg-surface-soft active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <Pencil size={16} aria-hidden="true" /> Edit profile
             </button>
           </div>
 
           {edit ? (
             <form
-              className="grid gap-3 rounded-xl border border-border bg-background p-3 sm:grid-cols-2"
+              className="grid gap-3 rounded-xl border border-border bg-surface p-4 sm:grid-cols-2"
               onSubmit={(e) => {
                 e.preventDefault();
                 void patch({ id, username: edit.username, phone: edit.phone }, "Profile saved.");
@@ -304,126 +340,208 @@ function MemberDetail({ id, onClose, onChanged, onOpenWallet }: { id: string; on
                 <input id="m-phone" value={edit.phone} onChange={(e) => setEdit({ ...edit, phone: e.target.value })} className={input} />
               </div>
               <div className="sm:col-span-2">
-                <button type="submit" disabled={busy} className={button}>Save profile</button>
+                <button type="submit" disabled={busy} className="inline-flex h-10 items-center justify-center rounded-xl bg-[#F5B800] px-4 text-sm font-semibold text-[#111827] transition hover:bg-[#E7AD00] disabled:cursor-not-allowed disabled:opacity-60">
+                  Save profile
+                </button>
               </div>
             </form>
           ) : null}
 
-          <div className="grid gap-2 rounded-xl border border-border bg-background p-3 sm:grid-cols-2">
-            <label className="flex items-center gap-2 text-sm text-text">
-              <input type="checkbox" checked={member.canDeposit} disabled={busy} onChange={(e) => void patch({ id, canDeposit: e.target.checked }, e.target.checked ? "Deposits allowed." : "Deposits blocked.")} />
+          {/* Permissions: the two account toggles side by side. */}
+          <div className="flex flex-col gap-3 rounded-xl border border-border bg-surface px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:px-5">
+            <label className="flex cursor-pointer items-center gap-2.5 text-sm leading-5 text-text">
+              <input
+                type="checkbox"
+                checked={member.canDeposit}
+                disabled={busy}
+                onChange={(e) => void patch({ id, canDeposit: e.target.checked }, e.target.checked ? "Deposits allowed." : "Deposits blocked.")}
+                className="h-4 w-4 shrink-0 cursor-pointer rounded accent-[#2563EB] disabled:cursor-not-allowed"
+              />
               Can make deposits
             </label>
-            <label className="flex items-center gap-2 text-sm text-text">
-              <input type="checkbox" checked={member.canWithdraw} disabled={busy} onChange={(e) => void patch({ id, canWithdraw: e.target.checked }, e.target.checked ? "Withdrawals allowed." : "Withdrawals blocked.")} />
+            <label className="flex cursor-pointer items-center gap-2.5 text-sm leading-5 text-text">
+              <input
+                type="checkbox"
+                checked={member.canWithdraw}
+                disabled={busy}
+                onChange={(e) => void patch({ id, canWithdraw: e.target.checked }, e.target.checked ? "Withdrawals allowed." : "Withdrawals blocked.")}
+                className="h-4 w-4 shrink-0 cursor-pointer rounded accent-[#2563EB] disabled:cursor-not-allowed"
+              />
               Can request withdrawals
             </label>
           </div>
 
+          {/* Internal note. */}
           <div>
-            <Label htmlFor="admin-note">Internal note (members never see this)</Label>
-            <textarea id="admin-note" rows={2} value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} className={input} />
-            <button type="button" disabled={busy} onClick={() => void patch({ id, adminNote: note }, "Note saved.")} className={cn(buttonQuiet, "mt-2 py-1.5")}>
+            <label htmlFor="admin-note" className="mb-2 block text-sm font-semibold leading-5 text-text">
+              Internal note (members never see this)
+            </label>
+            <textarea
+              id="admin-note"
+              rows={3}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              maxLength={1000}
+              className="block min-h-[92px] w-full resize-y rounded-xl border border-border bg-surface px-3.5 py-3 text-sm leading-6 text-text outline-none transition-shadow placeholder:text-text-muted focus:ring-2 focus:ring-[#2563EB]/15 disabled:opacity-60"
+            />
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void patch({ id, adminNote: note }, "Note saved.")}
+              className="mt-3 inline-flex h-10 items-center justify-center rounded-lg border border-border bg-surface px-4 text-sm font-semibold text-text transition hover:bg-surface-soft active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+            >
               Save note
             </button>
           </div>
 
-          <div role="tablist" aria-label="Member details" className="flex flex-wrap gap-1 border-b border-border pb-1">
-            {TABS.map((t) => (
-              <button
-                key={t}
-                role="tab"
-                aria-selected={tab === t}
-                onClick={() => setTab(t)}
-                className={cn("rounded-lg px-3 py-1.5 text-xs font-bold", tab === t ? "bg-primary/15 text-secondary" : "text-text-muted hover:text-text")}
-              >
-                {t}
-              </button>
-            ))}
+          {/* Tabs. */}
+          <div>
+            <div role="tablist" aria-label="Member details" className="vt-scroll-x flex items-center gap-1 overflow-x-auto border-b border-border pb-3 sm:gap-2">
+              {TABS.map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  role="tab"
+                  id={`member-tab-${t.toLowerCase()}`}
+                  aria-selected={tab === t}
+                  aria-controls="member-tabpanel"
+                  tabIndex={tab === t ? 0 : -1}
+                  onClick={() => setTab(t)}
+                  onKeyDown={(e) => {
+                    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+                    e.preventDefault();
+                    const index = TABS.indexOf(t);
+                    const next = TABS[(index + (e.key === "ArrowRight" ? 1 : TABS.length - 1)) % TABS.length];
+                    setTab(next);
+                    requestAnimationFrame(() => document.getElementById(`member-tab-${next.toLowerCase()}`)?.focus());
+                  }}
+                  className={cn(
+                    "shrink-0 rounded-full px-4 py-1.5 text-sm transition-colors",
+                    tab === t ? "bg-[#FEF3C7] font-semibold text-[#92400E]" : "font-medium text-text-muted hover:bg-surface-soft hover:text-text",
+                  )}
+                >
+                  {t}
+                </button>
+              ))}
+            </div>
+
+            <div id="member-tabpanel" role="tabpanel" aria-labelledby={`member-tab-${tab.toLowerCase()}`} className="pt-5">
+              {tab === "Profile" ? (
+                <dl className="grid grid-cols-1 gap-x-10 gap-y-5 sm:grid-cols-2 lg:gap-x-14">
+                  {/* Row pairs keep the two columns aligned: left Phone, Wallet ID, Status, Last sign-in;
+                      right Email, Username, Password, Role, Joined, Pending requests. */}
+                  <Info label="PHONE" value={member.phone} />
+                  <Info label="EMAIL" value={member.email} />
+                  <Info label="WALLET ID" value={member.walletId} />
+                  <Info label="USERNAME" value={member.username} />
+                  <Info label="STATUS" value={member.status} />
+                  <PasswordField
+                    tempPassword={tempPassword}
+                    mustChangePassword={member.mustChangePassword}
+                    role={member.role}
+                    busy={busy}
+                    onReset={() => setResetOpen(true)}
+                    onCopy={copyTempPassword}
+                  />
+                  <Info label="LAST SIGN-IN" value={member.lastLoginAt ? formatDateTime(member.lastLoginAt) : "Not recorded"} />
+                  <Info label="ROLE" value={member.role} />
+                  <div className="hidden sm:block" aria-hidden="true" />
+                  <Info label="JOINED" value={formatDateTime(member.createdAt)} />
+                  <div className="hidden sm:block" aria-hidden="true" />
+                  <Info label="PENDING REQUESTS" value={String(member.pendingCount)} />
+                </dl>
+              ) : (
+                <div className="max-h-80 overflow-y-auto pr-1 text-sm">
+                  {tab === "Money" ? (
+                    data.requests.length === 0 ? (
+                      <Empty>No deposits or withdrawals yet.</Empty>
+                    ) : (
+                      <ul className="divide-y divide-border/60">
+                        {data.requests.map((r) => (
+                          <li key={r.id} className="flex items-center justify-between gap-2 py-2.5">
+                            <div>
+                              <p className="font-semibold capitalize">
+                                {r.type} · {formatMoney(r.amount)}
+                              </p>
+                              <p className="text-xs text-text-muted">
+                                {r.ref} · {formatDateTime(r.createdAt)}
+                              </p>
+                            </div>
+                            <Badge tone={r.status === "approved" ? "good" : r.status === "rejected" ? "bad" : "warn"}>{r.status}</Badge>
+                          </li>
+                        ))}
+                      </ul>
+                    )
+                  ) : null}
+
+                  {tab === "Adjustments" ? (
+                    data.adjustments.length === 0 ? (
+                      <Empty>No manual adjustment for this member.</Empty>
+                    ) : (
+                      <ul className="divide-y divide-border/60">
+                        {data.adjustments.map((a) => (
+                          <li key={a.id} className="py-2.5">
+                            <p className="font-semibold">
+                              {a.kind === "credit" ? "+" : "−"}
+                              {formatMoney(a.amount)} · {a.reason}
+                            </p>
+                            <p className="text-xs text-text-muted">
+                              {a.ref} · {formatMoney(a.balanceBefore)} → {formatMoney(a.balanceAfter)} · {formatDateTime(a.createdAt)}
+                            </p>
+                          </li>
+                        ))}
+                      </ul>
+                    )
+                  ) : null}
+
+                  {tab === "Tickets" ? (
+                    data.tickets.length === 0 ? (
+                      <Empty>No tickets from this member.</Empty>
+                    ) : (
+                      <ul className="divide-y divide-border/60">
+                        {data.tickets.map((t) => (
+                          <li key={t.id} className="py-2.5">
+                            <p className="font-semibold">{t.subject}</p>
+                            <p className="text-xs text-text-muted">
+                              {t.status} · {formatDateTime(t.createdAt)}
+                            </p>
+                          </li>
+                        ))}
+                      </ul>
+                    )
+                  ) : null}
+
+                  {tab === "Audit" ? (
+                    data.audit.length === 0 ? (
+                      <Empty>No administrator action on this account.</Empty>
+                    ) : (
+                      <ul className="divide-y divide-border/60">
+                        {data.audit.map((a) => (
+                          <li key={a.id} className="py-2.5">
+                            <p className="font-mono text-xs font-semibold">{a.action}</p>
+                            <p className="text-xs text-text-muted">
+                              {a.actorName ?? "System"} · {formatDateTime(a.createdAt)}
+                            </p>
+                          </li>
+                        ))}
+                      </ul>
+                    )
+                  ) : null}
+                </div>
+              )}
+            </div>
           </div>
 
-          <div className="max-h-72 overflow-y-auto text-sm">
-            {tab === "Profile" ? (
-              <dl className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
-                <Info label="Phone" value={member.phone} />
-                <Info label="Email" value={member.email} />
-                <Info label="Wallet ID" value={member.walletId} />
-                <Info label="Role" value={member.role} />
-                <Info label="Status" value={member.status} />
-                <Info label="Joined" value={formatDateTime(member.createdAt)} />
-                <Info label="Last sign-in" value={member.lastLoginAt ? formatDateTime(member.lastLoginAt) : "Not recorded"} />
-                <Info label="Pending requests" value={String(member.pendingCount)} />
-              </dl>
-            ) : null}
-
-            {tab === "Money" ? (
-              data.requests.length === 0 ? (
-                <Empty>No deposits or withdrawals yet.</Empty>
-              ) : (
-                <ul className="divide-y divide-border/60">
-                  {data.requests.map((r) => (
-                    <li key={r.id} className="flex items-center justify-between gap-2 py-2">
-                      <div>
-                        <p className="font-semibold capitalize">{r.type} · {formatMoney(r.amount)}</p>
-                        <p className="text-xs text-text-muted">{r.ref} · {formatDateTime(r.createdAt)}</p>
-                      </div>
-                      <Badge tone={r.status === "approved" ? "good" : r.status === "rejected" ? "bad" : "warn"}>{r.status}</Badge>
-                    </li>
-                  ))}
-                </ul>
-              )
-            ) : null}
-
-            {tab === "Adjustments" ? (
-              data.adjustments.length === 0 ? (
-                <Empty>No manual adjustment for this member.</Empty>
-              ) : (
-                <ul className="divide-y divide-border/60">
-                  {data.adjustments.map((a) => (
-                    <li key={a.id} className="py-2">
-                      <p className="font-semibold">
-                        {a.kind === "credit" ? "+" : "−"}
-                        {formatMoney(a.amount)} · {a.reason}
-                      </p>
-                      <p className="text-xs text-text-muted">
-                        {a.ref} · {formatMoney(a.balanceBefore)} → {formatMoney(a.balanceAfter)} · {formatDateTime(a.createdAt)}
-                      </p>
-                    </li>
-                  ))}
-                </ul>
-              )
-            ) : null}
-
-            {tab === "Tickets" ? (
-              data.tickets.length === 0 ? (
-                <Empty>No tickets from this member.</Empty>
-              ) : (
-                <ul className="divide-y divide-border/60">
-                  {data.tickets.map((t) => (
-                    <li key={t.id} className="py-2">
-                      <p className="font-semibold">{t.subject}</p>
-                      <p className="text-xs text-text-muted">{t.status} · {formatDateTime(t.createdAt)}</p>
-                    </li>
-                  ))}
-                </ul>
-              )
-            ) : null}
-
-            {tab === "Audit" ? (
-              data.audit.length === 0 ? (
-                <Empty>No administrator action on this account.</Empty>
-              ) : (
-                <ul className="divide-y divide-border/60">
-                  {data.audit.map((a) => (
-                    <li key={a.id} className="py-2">
-                      <p className="font-mono text-xs font-semibold">{a.action}</p>
-                      <p className="text-xs text-text-muted">{a.actorName ?? "System"} · {formatDateTime(a.createdAt)}</p>
-                    </li>
-                  ))}
-                </ul>
-              )
-            ) : null}
-          </div>
+          <Confirm
+            open={resetOpen}
+            danger
+            title={`Reset ${member.username}'s password?`}
+            body="A new temporary password is made and shown to you once. The member is signed out on every device and must choose a new password at their next sign-in. Do this only after confirming it is really the member asking."
+            confirmLabel="Reset password"
+            busy={busy}
+            onCancel={() => setResetOpen(false)}
+            onConfirm={resetPassword}
+          />
 
           <Confirm
             open={suspendOpen}
@@ -444,11 +562,83 @@ function MemberDetail({ id, onClose, onChanged, onOpenWallet }: { id: string; on
   );
 }
 
-function Info({ label, value }: { label: string; value: string }) {
+function SummaryCard({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
-    <div>
-      <dt className="text-[0.65rem] font-bold uppercase tracking-wide text-text-muted">{label}</dt>
-      <dd className="break-words text-text">{value}</dd>
+    <div className="min-w-0 rounded-xl border border-border bg-surface px-4 py-3.5">
+      <p className="text-[11px] font-semibold uppercase leading-4 tracking-[0.08em] text-text-muted">{label}</p>
+      <p className="mt-2 break-words font-sans text-lg font-bold leading-7 tracking-[-0.02em] text-text tabular-nums sm:text-base md:text-lg lg:text-[21px]">{value}</p>
+      {hint ? <p className="mt-1 text-xs leading-4 text-text-muted">{hint}</p> : null}
+    </div>
+  );
+}
+
+/**
+ * Passwords live in Neon Auth as one-way hashes and can never be read back.
+ * The only plain-text value ever shown is a temporary password the administrator
+ * has just generated for this member; it stays in memory until the panel closes.
+ */
+function PasswordField({
+  tempPassword,
+  mustChangePassword,
+  role,
+  busy,
+  onReset,
+  onCopy,
+}: {
+  tempPassword: string | null;
+  mustChangePassword: boolean;
+  role: "member" | "admin";
+  busy: boolean;
+  onReset: () => void;
+  onCopy: () => void;
+}) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-[11px] font-semibold uppercase leading-4 tracking-[0.08em] text-text-muted">PASSWORD</dt>
+      <dd className="mt-1.5 min-w-0 break-words text-[15px] font-normal leading-6 text-text">
+        {tempPassword ? (
+          <>
+            <span className="flex flex-wrap items-center gap-2">
+              <code className="break-all font-mono text-[15px] font-bold tracking-wide text-text">{tempPassword}</code>
+              <button
+                type="button"
+                onClick={onCopy}
+                className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-semibold text-[#2563EB] transition-colors hover:bg-blue-50 hover:text-[#1D4ED8]"
+              >
+                <Copy size={12} aria-hidden="true" /> Copy
+              </button>
+            </span>
+            <span className="mt-1 block text-xs leading-5 text-text-muted">
+              Temporary password — shown once. The member must choose a new one when they sign in.
+            </span>
+          </>
+        ) : (
+          <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+            <span title="Passwords are stored as one-way hashes and cannot be viewed.">
+              {mustChangePassword ? "Reset: waiting for the member to choose a new one" : "Not viewable (hashed)"}
+            </span>
+            {role !== "admin" ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={onReset}
+                className="inline-flex items-center gap-1 rounded-md text-xs font-semibold text-[#2563EB] transition-colors hover:text-[#1D4ED8] hover:underline disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <KeyRound size={12} aria-hidden="true" /> Reset password
+              </button>
+            ) : null}
+          </span>
+        )}
+      </dd>
+    </div>
+  );
+}
+
+function Info({ label, value }: { label: string; value: ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-[11px] font-semibold uppercase leading-4 tracking-[0.08em] text-text-muted">{label}</dt>
+      <dd className="mt-1.5 break-words text-[15px] font-normal leading-6 text-text">{value}</dd>
     </div>
   );
 }

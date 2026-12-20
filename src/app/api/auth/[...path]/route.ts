@@ -1,5 +1,6 @@
 import { ApiError, clientIp, rateLimit, TOO_MANY } from "@/lib/server/api";
 import { getAuth } from "@/lib/server/auth";
+import { query } from "@/lib/server/db";
 
 type RouteHandler = (request: Request, context: { params: Promise<{ path: string[] }> }) => Promise<Response> | Response;
 
@@ -39,15 +40,32 @@ async function guard(request: Request, path: string): Promise<Response | null> {
   }
 }
 
+/** Best effort: a missing timestamp must never block a sign-in. */
+async function recordSignIn(request: Request): Promise<void> {
+  try {
+    const body = (await request.json().catch(() => null)) as { email?: unknown } | null;
+    const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
+    if (email) await query("update members set last_login_at = now() where lower(email) = $1", [email]);
+  } catch (error) {
+    console.error("[last sign-in]", error instanceof Error ? error.message : error);
+  }
+}
+
 function forward(method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"): RouteHandler {
   return async (request, context) => {
+    const path = ((await context.params).path ?? []).join("/");
+    // Neon Auth's admin endpoints (set a password, ban, impersonate…) are only used by the
+    // app's own audited admin routes, in-process. The browser never reaches them.
+    if (path === "admin" || path.startsWith("admin/")) return Response.json({ message: "Not found." }, { status: 404 });
     if (method !== "GET") {
-      const { path } = await context.params;
-      const refused = await guard(request, (path ?? []).join("/"));
+      const refused = await guard(request, path);
       if (refused) return refused;
     }
+    const copy = path === "sign-in/email" ? request.clone() : null;
     const handler = getAuth().handler() as unknown as Record<string, RouteHandler>;
-    return handler[method](request, context);
+    const response = await handler[method](request, context);
+    if (copy && response.ok) await recordSignIn(copy);
+    return response;
   };
 }
 

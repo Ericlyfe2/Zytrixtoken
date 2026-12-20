@@ -46,6 +46,10 @@ export const api = {
   loginWithIdentifier: (identifier: string, password: string) =>
     call<{ ok: true; role: string }>("/api/login", json({ identifier, password })),
 
+  /** Changes the member's own password (required after an administrator's reset). */
+  changePassword: (currentPassword: string, newPassword: string) =>
+    call<{ ok: true }>("/api/me/password", json({ currentPassword, newPassword })),
+
   markNotificationsRead: () => call<{ ok: true }>("/api/me/notifications", json({})),
 
   submitDeposit: (input: { packageId: string; tokenNumber: string; pin: string; phone: string; screenshot: File }) => {

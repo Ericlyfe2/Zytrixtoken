@@ -44,11 +44,19 @@ export async function clientIp(): Promise<string> {
   return list.get("x-forwarded-for")?.split(",")[0]?.trim() || list.get("x-real-ip")?.trim() || "unknown";
 }
 
-export async function requireMember(): Promise<MemberRow> {
+/**
+ * The signed-in member. A member whose password was reset by an administrator can do
+ * nothing else until they choose a new one (`allowPasswordPending` for that route only).
+ * Administrators have their own first-password rule in requireAdmin().
+ */
+export async function requireMember(options: { allowPasswordPending?: boolean } = {}): Promise<MemberRow> {
   const user = await sessionUser();
   if (!user) throw new ApiError("Please sign in again.", 401);
   const member = await memberRow();
   if (!member) throw new ApiError("Finish your account setup.", 409);
+  if (member.role !== "admin" && member.must_change_password && !options.allowPasswordPending) {
+    throw new ApiError("Choose a new password before you continue.", 403);
+  }
   return member;
 }
 

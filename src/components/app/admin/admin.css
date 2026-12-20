@@ -186,6 +186,31 @@
   .vt-field { font-size: 16px; }
 }
 
+/* ---------- member profile panel ---------- */
+
+/*
+  The member detail panel follows the owner's white / #E5E7EB layout in both themes.
+  Re-declaring the theme tokens here keeps the shared Tailwind utilities and the global
+  border rule inside this panel on that palette without touching the rest of the console.
+*/
+.zt-member-panel {
+  --background: #ffffff;
+  --surface: #ffffff;
+  --surface-muted: #f9fafb;
+  --surface-soft: #f9fafb;
+  --text: #111827;
+  --text-muted: #6b7280;
+  --border: #e5e7eb;
+  --font-sans: Inter, "Inter var", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  color: var(--text);
+  font-family: var(--font-sans);
+  color-scheme: light;
+}
+
+.zt-member-panel .font-sans {
+  font-family: var(--font-sans);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .vt-hero, .vt-orbit, .zt-beam::before, .vt-skeleton, .vt-ping::before, .vt-ring { animation: none; }
 }

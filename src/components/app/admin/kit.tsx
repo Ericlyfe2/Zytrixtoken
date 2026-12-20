@@ -472,19 +472,45 @@ export function Confirm({
 }
 
 /** `onClose` left out means the dialog cannot be dismissed. */
-export function Modal({ title, onClose, children }: { title: string; onClose?: () => void; children: React.ReactNode }) {
+export function Modal({
+  title,
+  onClose,
+  children,
+  className,
+  headerClassName,
+  titleClassName,
+  closeClassName,
+  bodyClassName,
+}: {
+  title: string;
+  onClose?: () => void;
+  children: React.ReactNode;
+  className?: string;
+  headerClassName?: string;
+  titleClassName?: string;
+  closeClassName?: string;
+  bodyClassName?: string;
+}) {
   if (typeof document === "undefined") return null;
   return createPortal(
-    <Overlay label={title} onClose={onClose} className="max-w-2xl">
-      <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-border bg-surface px-5 py-4">
-        <h2 className="min-w-0 break-words font-display text-lg font-extrabold text-text">{title}</h2>
+    <Overlay label={title} onClose={onClose} className={cn("max-w-2xl", className)}>
+      <div className={cn("sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-border bg-surface px-5 py-4", headerClassName)}>
+        <h2 className={cn("min-w-0 break-words font-display text-lg font-extrabold text-text", titleClassName)}>{title}</h2>
         {onClose ? (
-          <button type="button" onClick={onClose} aria-label="Close" className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-border text-text-muted transition hover:rotate-90 hover:text-text">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className={cn(
+              "grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-border text-text-muted transition hover:rotate-90 hover:text-text",
+              closeClassName,
+            )}
+          >
             <X size={16} aria-hidden="true" />
           </button>
         ) : null}
       </div>
-      <div className="p-5">{children}</div>
+      <div className={cn("p-5", bodyClassName)}>{children}</div>
     </Overlay>,
     document.body,
   );

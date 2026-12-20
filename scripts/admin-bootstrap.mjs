@@ -87,6 +87,11 @@ async function main() {
       console.log(`db: created admin member ${inserted.rows[0].id}`);
     }
 
+    // Neon Auth's own admin role lets this account reset member passwords from the console.
+    // The browser cannot use it directly: the app's auth proxy refuses Neon Auth's admin endpoints.
+    const role = await pool.query(`update neon_auth."user" set role = 'admin' where id::text = $1`, [String(authUser.id)]);
+    console.log(role.rowCount === 1 ? "auth: admin role set" : "auth: WARNING, admin role not set (user not found in neon_auth)");
+
     const check = await pool.query("select count(*)::int as admins from members where role = 'admin'");
     console.log(`db: ${check.rows[0].admins} administrator account(s) now exist`);
     console.log("done: sign in at /admin/login with the admin username and the bootstrap password.");

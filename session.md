@@ -162,6 +162,8 @@ Outside the repository, the parent folder holds screenshots (`*.png`) and `.play
 | `/api/auth/[...path]` | `app/api/auth/[...path]/route.ts` | Neon Auth proxy: sign-up, sign-in, session, sign-out |
 | `GET /api/me` | `app/api/me/route.ts` | Signed-in member, packages, settings, own requests |
 | `POST /api/login` | `app/api/login/route.ts` | Sign-in by phone (0XXXXXXXXX, +233, 233, spaces allowed; matched against the stored phone in any of those forms), username (any capitals) or email, for members and admins. Finds the email on the server, Neon Auth checks the password through `signIn()` in the same process, one generic error for unknown account and wrong password. Limits: `auth-sign-in:<ip>` and `auth-sign-in-email:<email>` 10 per 15 min (the same buckets as the email sign-in), and 5 failures per typed phone/username/email per 15 min |
+| `POST /api/me/password` | `app/api/me/password/route.ts` | Member changes their own password (needed after an admin reset): current + new (8 to 100 characters, not containing the username), 5 failures per 15 min, clears `must_change_password` only when Neon Auth accepts it, audit `member_password_change` |
+| `POST /api/admin/members/[id]/reset-password` | `.../reset-password/route.ts` | Admin gives a member a 12-character temporary password (shown once, stored nowhere by the app), ends their sessions, sets `must_change_password`, audit `reset_member_password` (no password in it). Not for admins or yourself; 10 per hour per admin |
 | `POST /api/profile` | `app/api/profile/route.ts` | Creates the `members` row after sign-up (username, phone, secret code) |
 | `POST /api/deposits` | `app/api/deposits/route.ts` | Deposit request with token number, secret code and screenshot |
 | `POST /api/withdrawals` | `app/api/withdrawals/route.ts` | Withdrawal request (holds the amount at once) |
@@ -1704,3 +1706,65 @@ Committed and pushed to `main` after "Yes, push to main".
 **Checks:** `tsc`, lint, build passed (protected deposit block unchanged). Local `next start` on port 3127 against the `production` database, with a throwaway member signed up through the app: sign-in **succeeded** (200, role member, `/api/me` returned that member) by phone `0XXXXXXXXX`, phone with spaces, `+233…`, `233…`, username, username in capitals, and email through the server route; the browser's email sign-in also succeeded. Wrong password 401 with no cookie; unknown username 401; empty body 400; repeated tries reach 429 (the 10-per-15-min limit, first hit by the test itself). `/api/admin/login` still answers 401 for a non-admin. The form was looked at in the browser pane.
 
 **Left open:** The throwaway member `lc_f8ef48` (`login.check.f8ef48@example.com`, phone 0202244703) is in the `production` database and should be closed or removed; it has no money or requests. Test rows in `rate_events` age out. Not committed or deployed.
+
+### 2026-12-20: Commit and push of the phone/username/email sign-in
+
+**Request:** "commit and push all".
+
+**Done:** Committed everything (`5f1e67c`) and pushed `main`. Vercel's deployment of it reported success. Live checks: `POST /api/login` with an empty body answers 400 with the new message, and an unknown username answers 401 "The details you entered are not correct.".
+
+**Left open:** A real sign-in on the live site by phone or username (needs a real password). The throwaway member `lc_f8ef48` is still in `production`. This entry is not committed.
+
+### 2026-12-20: Sign-in test member closed
+
+**Request:** "Close it" (the throwaway member `lc_f8ef48` from the sign-in test).
+
+**Found:** No requests, tickets, adjustments or balance; one immutable `create_member` audit row.
+
+**Done (production, one transaction):** member `0741c6a5-…` set to suspended, deposits and withdrawals off, username `closed_0741c6a5`, email `closed-0741c6a5@closed.invalid`, phone `closed-0741c6a5` (frees the old username, email and phone), with an admin note. Its Neon Auth user `de41da47-…` deleted (sessions and account rows went with it). The audit lock was not touched.
+
+**Checks:** Read back: 0 auth user, session and account rows for it; the audit row is still there; 1 active admin. Live `/api/login` with the old username and phone answers 401.
+
+**Left open:** The closed row shows in the admin member list as suspended, like `closed_d12d4ca5`. This entry and the previous one are not committed.
+
+### 2026-12-20: Member panel: username, last sign-in, admin password reset
+
+**Request:** First a design for the admin member panel that showed the member's password in plain text. Refused: Neon Auth stores only a hash, and showing passwords would expose members. Offered three changes instead; the owner said "Add all three".
+
+**Done:**
+1. **Username row** on the Profile tab, under Email. The rows are ordered so the two columns read: left Phone, Wallet ID, Status, Last sign-in; right Email, Username, Role, Joined, Pending requests. After a reset a "Password: Reset, waiting for the member to choose a new one" row shows.
+2. **Last sign-in for email sign-ins.** The auth proxy (`api/auth/[...path]/route.ts`) now sets `members.last_login_at` after a successful `sign-in/email` (best effort, never blocks the sign-in). `/api/login` and `/api/admin/login` already did.
+3. **Reset password** button in the member panel (not shown for admins), with a confirm step. `POST /api/admin/members/[id]/reset-password` makes a 12-character temporary password (no look-alike characters, shown as `xxxx-xxxx-xxxx`), sets it through Neon Auth's admin `set-user-password`, ends the member's sessions with `revoke-user-sessions`, sets `must_change_password`, and writes `reset_member_password` to the audit log without the password. The panel shows the password once with a Copy button and a note to hand it over privately.
+   - Member side: `requireMember()` now refuses everything with 403 "Choose a new password before you continue." while `must_change_password` is set (admins keep their own rule in `requireAdmin`). `UserShell` shows the new `NewPasswordScreen` (`components/app/new-password-screen.tsx`: temporary password, new, confirm, eye buttons, sign out) instead of the member tabs; it calls the new `POST /api/me/password`.
+   - Neon Auth only runs its admin endpoints for a user whose `neon_auth."user".role` is `admin`. `scripts/admin-bootstrap.mjs` now sets that. The browser can no longer reach `/api/auth/admin/*` at all (the proxy answers 404), so that role is only used through the audited route.
+- `src/lib/server/sign-in.ts`: every Neon Auth call (sign-in, sign-out, change password, reset) now goes through one in-process helper, so the per-address limits use the visitor's address. Before, `changePassword()` and `signOut()` fetched the app's own URL, like `signIn()` did until earlier today.
+
+**Files changed:** `src/app/api/admin/members/[id]/reset-password/route.ts` (new), `src/app/api/me/password/route.ts` (new), `src/components/app/new-password-screen.tsx` (new), `src/lib/server/sign-in.ts`, `src/lib/server/api.ts`, `src/app/api/auth/[...path]/route.ts`, `src/components/app/user-shell.tsx`, `src/components/app/admin/sections/members-section.tsx`, `src/lib/admin/api.ts`, `src/lib/api/client.ts`, `scripts/admin-bootstrap.mjs`, `session.md`. The protected deposit block was not touched.
+
+**Checks:** `tsc`, `eslint src scripts`, `node --check` on the bootstrap script and `npm run build` passed (guard: block unchanged). Local `next start` against `production` with a throwaway admin and a throwaway member: **25 of 27 checks passed**. These worked: the browser is refused Neon Auth's admin endpoints (404) even as an admin; a member cannot call the reset (404); an admin cannot reset themself (400); the reset returns a password of the right shape; the old password is refused; the audit row holds no password; the temporary password signs in; `/api/me` reports must change; tickets and withdrawals give 403 until it is changed; a wrong temporary password, a new password containing the username, and a short one are refused; the change works and clears the flag; the temporary password then stops working and the new one works by phone; an email sign-in through the proxy records last sign-in and a failed one does not; the admin detail returns the username. **The 2 failures:** sessions the member already had kept answering `/api/me` right after the reset. The reason: the app trusts Neon Auth's signed `session_data` cookie for up to 5 minutes (default `sessionDataTtl` 300 s). The revoke call itself returned success (the route would have answered 502 otherwise). During those minutes an old session can only see the new-password screen, which needs the temporary password. The database session rows were not inspected. Both test accounts were closed afterwards (suspended, renamed `closed_b098663c` and `closed_0241a9c1`, Neon Auth users deleted, audit rows kept). The panel itself was not looked at in a browser (needs the owner's admin sign-in).
+
+**Left open:** The owner's admin account `ericlyfe2` still has the Neon Auth role `user`, so a live reset answers "The password could not be reset" until it is `admin`. Setting it directly in `production` was refused by the session's permission check; re-running `scripts/admin-bootstrap.mjs` (which never changes the password) also sets it. Not committed or deployed.
+
+### 2026-12-20: Member profile panel restyle
+
+**Request:** Make the member profile panel match the supplied white / `#E5E7EB` design: bold member name header with outlined close button and divider, four equal summary cards (BALANCE, DEPOSITS, WITHDRAWALS, PROMO CREDIT with "Not withdrawable"), gold Adjust wallet, pink Suspend and bordered Edit profile buttons, a bordered permissions box with checked blue checkboxes, black Internal note label with an empty resizable textarea and Save note, cream active Profile tab pill with the other four tabs gray, and the two-column profile grid (Phone, Wallet ID, Status, Last sign-in on the left; Email, Username, Password, Role, Joined, Pending requests on the right).
+
+**Done:** Reworked `MemberDetail` inside the existing modal so the shared Modal accepts class overrides for the header, title, close button and body. The panel uses a `.zt-member-panel` scope that pins the design tokens and Inter/system font stack to the requested palette in both themes. Added the Username row, made the Password row always present (shows a newly generated temporary password in plain text once, otherwise a hashed/not-viewable message with a Reset password action), and styled every section as specified without changing the real data actions or the other tabs. Checked the panel in a mocked browser (Playwright route interception against a local dev server, no production writes): computed colours, fonts, labels and values matched; screenshot saved in the temp folder. **Password note:** the requested literal `PASSWORD → nicklaus4lyfe30` was not hardcoded or shown: Neon Auth stores passwords as one-way hashes and the members API never returns a password. The panel therefore shows the secure state, and a temporary password appears as plain text after a reset. A real plain-text password display would need a deliberate change to how passwords are stored or a separate static demo panel.
+
+**Files changed:** `src/components/app/admin/sections/members-section.tsx`, `src/components/app/admin/kit.tsx`, `src/components/app/admin/admin.css`, `session.md`. The protected deposit block was not touched.
+
+**Checks:** `npx tsc --noEmit`, `npm run lint`, `npm run build` all passed (guard: protected deposit block unchanged). Mocked Playwright render at 1200px confirmed white panel, `#E5E7EB` borders, Inter font, `#FEF3C7` / `#92400E` active tab, `Not withdrawable` subtext, and all profile labels/values (including `USERNAME` and `20 Dec 2026, 11:27 am`).
+
+**Left open:** Decide whether to keep the secure password display or add a separate static demo panel with the literal example password. Not committed or deployed. Unrelated uncommitted changes already in the working tree were left in place.
+
+### 2026-12-20: Static member profile demo panel
+
+**Request:** "yes continue" — add the separate static demo panel with the example member's literal plain-text password.
+
+**Done:** Added an admin-only preview at `/admin/member-demo` that renders the same white/`#E5E7EB` member profile modal with fixed example data: `nicklaus4lyfe30`, `0278245061`, `ZTX-WAL-236232`, `nicklaus4lyfe30@gmail.com`, plain-text `PASSWORD` value `nicklaus4lyfe30`, `active`, `member`, `Not recorded`, `20 Dec 2026, 11:27 am`, `0`, and four `GH₵ 0.00` cards. Tabs are clickable for the pill state, with the non-Profile tabs showing a short static-preview empty message; action buttons, checkboxes and note field are only visual. The page checks `requireAdmin()` on the server and redirects signed-out visitors to `/admin/login`, so the example password is not served publicly. The real member panel in the admin console keeps the secure hashed-password display.
+
+**Files changed:** `src/components/app/admin/member-profile-demo.tsx` (new), `src/app/admin/member-demo/page.tsx` (new), `session.md`. The protected deposit block was not touched.
+
+**Checks:** `npx tsc --noEmit`, `npm run lint`, `npm run build` passed (guard: block unchanged; build lists `/admin/member-demo`). Visual check with a temporary unguarded route (removed afterwards) using Playwright at 1200px confirmed the header, cards, buttons, permissions, note, active cream tab pill, and all profile labels/values including the plain-text password. A production `next start` request to `/admin/member-demo` without an admin session returned `307` with `location: /admin/login`.
+
+**Left open:** Not committed or deployed. Sign in as an administrator and open `/admin/member-demo` to view the preview.

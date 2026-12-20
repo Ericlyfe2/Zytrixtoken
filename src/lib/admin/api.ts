@@ -124,6 +124,9 @@ export const adminApi = {
   updateFaq: (input: Partial<Faq> & { id: string }) => call<Faq>("/api/admin/faqs", json(input, "PATCH")),
   deleteFaq: (id: string) => call<{ ok: true }>("/api/admin/faqs", json({ id }, "DELETE")),
   member: (id: string) => call<MemberDetailResponse>(`/api/admin/members/${id}`),
+  /** Sets a temporary password, signs the member out everywhere; the password is returned once. */
+  resetMemberPassword: (id: string) =>
+    call<{ ok: true; temporaryPassword: string }>(`/api/admin/members/${id}/reset-password`, json({})),
   updateMember: (input: {
     id: string;
     status?: "active" | "suspended";

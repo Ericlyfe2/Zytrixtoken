@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, Bell, Home, LogOut, MessageCircle } from "lucide-react";
 import { AmbientBackground, MotionToggle, useBackgroundMotion } from "@/components/app/ambient-background";
 import { BrandLogo, LogoMark } from "@/components/app/brand";
+import { NewPasswordScreen } from "@/components/app/new-password-screen";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { authClient } from "@/lib/auth/client";
 import { api } from "@/lib/api/client";
@@ -97,6 +98,11 @@ export function UserShell({ children }: { children: React.ReactNode }) {
       /* the local redirect below still clears the screen */
     }
     router.replace("/");
+  }
+
+  // After an administrator's password reset, nothing else opens until the member picks a new one.
+  if (member.mustChangePassword && member.role !== "admin") {
+    return <NewPasswordScreen username={member.username} onDone={load} onSignOut={() => void signOutNow()} />;
   }
 
   return (
