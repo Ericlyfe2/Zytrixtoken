@@ -2,6 +2,7 @@ import { z } from "zod";
 import { ApiError, readJson, requireMember, route } from "@/lib/server/api";
 import { query } from "@/lib/server/db";
 import { countRecent, recordEvent } from "@/lib/server/limits";
+import { encryptMemberPassword } from "@/lib/server/password-vault";
 import { changePassword, withCookies } from "@/lib/server/sign-in";
 
 export const dynamic = "force-dynamic";
@@ -34,7 +35,10 @@ export async function POST(request: Request) {
       throw new ApiError(result.message || "The password could not be changed.");
     }
 
-    await query("update members set must_change_password = false where id = $1", [member.id]);
+    await query("update members set must_change_password = false, password_cipher = $2 where id = $1", [
+      member.id,
+      encryptMemberPassword(newPassword),
+    ]);
     await query(
       `insert into audit_log (actor_id, action, target_id) values ($1::uuid, 'member_password_change', $1::uuid)`,
       [member.id],

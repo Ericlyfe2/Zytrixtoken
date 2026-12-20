@@ -19,6 +19,8 @@ export interface AdminMemberRow {
   canWithdraw: boolean;
   adminNote: string;
   mustChangePassword: boolean;
+  /** Decrypted for administrators from the encrypted vault; null when not recorded yet. */
+  password?: string | null;
   createdAt: string;
   lastLoginAt: string | null;
   depositsTotal: number;

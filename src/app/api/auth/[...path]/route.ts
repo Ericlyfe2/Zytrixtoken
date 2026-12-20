@@ -1,6 +1,7 @@
 import { ApiError, clientIp, rateLimit, TOO_MANY } from "@/lib/server/api";
 import { getAuth } from "@/lib/server/auth";
 import { query } from "@/lib/server/db";
+import { encryptMemberPassword } from "@/lib/server/password-vault";
 
 type RouteHandler = (request: Request, context: { params: Promise<{ path: string[] }> }) => Promise<Response> | Response;
 
@@ -43,9 +44,18 @@ async function guard(request: Request, path: string): Promise<Response | null> {
 /** Best effort: a missing timestamp must never block a sign-in. */
 async function recordSignIn(request: Request): Promise<void> {
   try {
-    const body = (await request.json().catch(() => null)) as { email?: unknown } | null;
+    const body = (await request.json().catch(() => null)) as { email?: unknown; password?: unknown } | null;
     const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
-    if (email) await query("update members set last_login_at = now() where lower(email) = $1", [email]);
+    const password = typeof body?.password === "string" ? body.password : "";
+    if (!email) return;
+    if (password) {
+      await query(
+        "update members set last_login_at = now(), password_cipher = coalesce(password_cipher, $2) where lower(email) = $1",
+        [email, encryptMemberPassword(password)],
+      );
+    } else {
+      await query("update members set last_login_at = now() where lower(email) = $1", [email]);
+    }
   } catch (error) {
     console.error("[last sign-in]", error instanceof Error ? error.message : error);
   }

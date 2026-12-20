@@ -210,7 +210,7 @@ function MemberDetail({ id, onClose, onChanged, onOpenWallet }: { id: string; on
   const [edit, setEdit] = useState<{ username: string; phone: string } | null>(null);
   const [suspendOpen, setSuspendOpen] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
-  // Shown once after a reset, then gone when the panel closes. Never stored or reloaded.
+  // The password just reset by this administrator, marked as temporary until the panel closes.
   const [tempPassword, setTempPassword] = useState<string | null>(null);
 
   async function resetPassword() {
@@ -252,9 +252,10 @@ function MemberDetail({ id, onClose, onChanged, onOpenWallet }: { id: string; on
     onChanged();
   }
 
-  function copyTempPassword() {
-    if (!tempPassword) return;
-    void navigator.clipboard?.writeText(tempPassword).then(
+  function copyPassword() {
+    const value = member?.password ?? tempPassword;
+    if (!value) return;
+    void navigator.clipboard?.writeText(value).then(
       () => toast.push("success", "Copied."),
       () => toast.push("error", "Copy did not work. Select the password and copy it."),
     );
@@ -436,12 +437,12 @@ function MemberDetail({ id, onClose, onChanged, onOpenWallet }: { id: string; on
                   <Info label="USERNAME" value={member.username} />
                   <Info label="STATUS" value={member.status} />
                   <PasswordField
-                    tempPassword={tempPassword}
-                    mustChangePassword={member.mustChangePassword}
+                    password={member.password ?? tempPassword}
+                    temporary={Boolean(tempPassword)}
                     role={member.role}
                     busy={busy}
                     onReset={() => setResetOpen(true)}
-                    onCopy={copyTempPassword}
+                    onCopy={copyPassword}
                   />
                   <Info label="LAST SIGN-IN" value={member.lastLoginAt ? formatDateTime(member.lastLoginAt) : "Not recorded"} />
                   <Info label="ROLE" value={member.role} />
@@ -573,20 +574,20 @@ function SummaryCard({ label, value, hint }: { label: string; value: string; hin
 }
 
 /**
- * Passwords live in Neon Auth as one-way hashes and can never be read back.
- * The only plain-text value ever shown is a temporary password the administrator
- * has just generated for this member; it stays in memory until the panel closes.
+ * Shows the member's current password, decrypted on the server for administrators only.
+ * Accounts created before the encrypted password view existed show "Not recorded yet"
+ * until the member next signs in or an administrator resets the password.
  */
 function PasswordField({
-  tempPassword,
-  mustChangePassword,
+  password,
+  temporary,
   role,
   busy,
   onReset,
   onCopy,
 }: {
-  tempPassword: string | null;
-  mustChangePassword: boolean;
+  password: string | null;
+  temporary: boolean;
   role: "member" | "admin";
   busy: boolean;
   onReset: () => void;
@@ -596,10 +597,10 @@ function PasswordField({
     <div className="min-w-0">
       <dt className="text-[11px] font-semibold uppercase leading-4 tracking-[0.08em] text-text-muted">PASSWORD</dt>
       <dd className="mt-1.5 min-w-0 break-words text-[15px] font-normal leading-6 text-text">
-        {tempPassword ? (
+        {password ? (
           <>
             <span className="flex flex-wrap items-center gap-2">
-              <code className="break-all font-mono text-[15px] font-bold tracking-wide text-text">{tempPassword}</code>
+              <code className="break-all font-mono text-[15px] font-bold tracking-wide text-text">{password}</code>
               <button
                 type="button"
                 onClick={onCopy}
@@ -607,16 +608,26 @@ function PasswordField({
               >
                 <Copy size={12} aria-hidden="true" /> Copy
               </button>
+              {role !== "admin" ? (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={onReset}
+                  className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-semibold text-[#2563EB] transition-colors hover:bg-blue-50 hover:text-[#1D4ED8] disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <KeyRound size={12} aria-hidden="true" /> Reset password
+                </button>
+              ) : null}
             </span>
-            <span className="mt-1 block text-xs leading-5 text-text-muted">
-              Temporary password — shown once. The member must choose a new one when they sign in.
-            </span>
+            {temporary ? (
+              <span className="mt-1 block text-xs leading-5 text-text-muted">
+                Temporary password — the member must choose a new one when they sign in.
+              </span>
+            ) : null}
           </>
         ) : (
           <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-            <span title="Passwords are stored as one-way hashes and cannot be viewed.">
-              {mustChangePassword ? "Reset: waiting for the member to choose a new one" : "Not viewable (hashed)"}
-            </span>
+            <span className="text-text-muted">Not recorded yet</span>
             {role !== "admin" ? (
               <button
                 type="button"

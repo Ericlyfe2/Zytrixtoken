@@ -40,7 +40,8 @@ export const api = {
   me: () => call<AppData>("/api/me"),
 
   /** Creates the wallet row for the signed-in Neon Auth user. */
-  createProfile: (input: { username: string; phone: string; pin: string }) => call<AppData>("/api/profile", json(input)),
+  createProfile: (input: { username: string; phone: string; pin: string; password?: string }) =>
+    call<AppData>("/api/profile", json(input)),
 
   /** Signs a member or administrator in by phone number or username; the server finds the email. */
   loginWithIdentifier: (identifier: string, password: string) =>

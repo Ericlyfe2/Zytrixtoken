@@ -140,7 +140,7 @@ export function AuthPortal({ mode }: { mode: Mode }) {
         destination = homeFor(result.value.role);
       } else if (register) {
         await authClient.signUp.email({ email, password, name: get("username") });
-        const profile = await api.createProfile({ username: get("username"), phone: get("phone"), pin: get("pin") });
+        const profile = await api.createProfile({ username: get("username"), phone: get("phone"), pin: get("pin"), password });
         if (!profile.ok) {
           await authClient.signOut().catch(() => undefined);
           setError(profile.error);

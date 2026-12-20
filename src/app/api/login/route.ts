@@ -3,6 +3,7 @@ import { ApiError, clientIp, rateLimit, readJson, route } from "@/lib/server/api
 import { query } from "@/lib/server/db";
 import { countRecent, recordEvent } from "@/lib/server/limits";
 import type { MemberRow } from "@/lib/server/mappers";
+import { encryptMemberPassword } from "@/lib/server/password-vault";
 import { signIn, withCookies } from "@/lib/server/sign-in";
 import { normalizePhone } from "@/lib/wallet/validate";
 
@@ -74,7 +75,11 @@ export async function POST(request: Request) {
       const result = await signIn(email, password, request);
       if (!result.ok || result.setCookies.length === 0) continue;
 
-      await query("update members set last_login_at = now() where id = $1", [member.id]);
+      // Backfill the encrypted password view for accounts created before it existed.
+      await query("update members set last_login_at = now(), password_cipher = coalesce(password_cipher, $2) where id = $1", [
+        member.id,
+        encryptMemberPassword(password),
+      ]);
       if (member.role === "admin") {
         await query(
           `insert into audit_log (actor_id, action, target_id, detail)

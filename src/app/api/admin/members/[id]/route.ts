@@ -1,5 +1,6 @@
 import { ApiError, requireAdmin, route } from "@/lib/server/api";
 import { query } from "@/lib/server/db";
+import { decryptMemberPassword } from "@/lib/server/password-vault";
 import { toRequest, type RequestRow } from "@/lib/server/mappers";
 import type { AdminMemberRow, AdminTicket, AuditEntry, WalletAdjustment } from "@/lib/admin/types";
 
@@ -19,6 +20,7 @@ interface DetailRow {
   can_withdraw: boolean;
   admin_note: string;
   must_change_password: boolean;
+  password_cipher: string | null;
   created_at: Date;
   last_login_at: Date | null;
   deposits_total: number;
@@ -35,7 +37,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
 
     const members = await query<DetailRow>(
       `select m.id, m.email, m.username, m.phone, m.wallet_id, m.balance, m.promo_balance, m.role, m.status,
-              m.can_deposit, m.can_withdraw, m.admin_note, m.must_change_password,
+              m.can_deposit, m.can_withdraw, m.admin_note, m.must_change_password, m.password_cipher,
               m.created_at, m.last_login_at,
               coalesce((select sum(amount) from requests r where r.member_id = m.id and r.type = 'deposit' and r.status = 'approved'), 0)::int as deposits_total,
               coalesce((select sum(amount) from requests r where r.member_id = m.id and r.type = 'withdrawal' and r.status = 'approved'), 0)::int as withdrawals_total,
@@ -113,6 +115,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       canWithdraw: row.can_withdraw,
       adminNote: row.admin_note,
       mustChangePassword: row.must_change_password,
+      password: decryptMemberPassword(row.password_cipher),
       createdAt: new Date(row.created_at).toISOString(),
       lastLoginAt: row.last_login_at ? new Date(row.last_login_at).toISOString() : null,
       depositsTotal: row.deposits_total,
