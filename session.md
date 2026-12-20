@@ -244,7 +244,7 @@ Setup steps are in the README. Without a domain verified in Resend, the default 
 
 ### PWA
 - `components/pwa/pwa-register.tsx` registers `public/sw.js`.
-- The worker (cache `zytrixtoken-v1`) precaches `/`, `/offline`, the manifest and icons. Page loads are network-first with cached or offline fallback; static assets are cache-first; other same-origin GETs are network-first. Requests under `/api/` bypass the worker, and only successful responses are cached by the last two rules.
+- The worker (cache `zytrixtoken-v2`) precaches `/`, `/offline`, the manifest and icons, each file on its own so one failure cannot leave `/offline` missing. Page loads are network-first with cached or offline fallback; static assets are cache-first; other same-origin GETs are network-first. Requests under `/api/` bypass the worker. Only plain successful responses are cached (not redirects or opaque ones). Every `respondWith` branch ends in a real `Response` (the cached copy, the `/offline` page, a plain 503 "You are offline" text, or `Response.error()`), because `undefined` throws "Failed to convert value to 'Response'".
 - Icons are SVG only.
 
 ### Security headers (`next.config.ts`)
@@ -1644,3 +1644,19 @@ Committed and pushed to `main` after "Yes, push to main".
 **Checks:** Read back: 0 auth users, sessions or accounts for it; audit row still there; 1 active admin. Live sign-in with the old email is refused (`INVALID_EMAIL_OR_PASSWORD`).
 
 **Left open:** The closed row shows in the admin member list as suspended. No code changed. Not committed.
+
+### 2026-12-20: Service worker "Failed to convert value to 'Response'"
+
+**Request:** "fix this error", with console output: 401s on `/api/me` and `/api/admin/login`, `The FetchEvent for ".../auth/login" resulted in a network error response`, and `sw.js: Uncaught (in promise) TypeError: Failed to convert value to 'Response'`.
+
+**Found:**
+- The 401s are not faults. `/api/me` answers 401 when nobody is signed in (the member shell uses that to send visitors to `/auth/login`), and `/api/admin/login` answers 401 for a wrong username or password. The browser console logs every 401 as "Failed to load resource". No code changed for them.
+- The real fault was `public/sw.js`. When a page load failed (network error) and neither the page nor `/offline` was in the cache, the fallback `(await caches.match(req)) || (await caches.match(OFFLINE_URL))` resolved to `undefined`, and `respondWith(undefined)` throws that TypeError, which the browser reports as a network error for the navigation. `/offline` could be missing because the install step used `cache.addAll`, which stores nothing if any one file fails. The other branches (`caches.match(req)` as the last fallback) had the same hole. The navigation branch also tried to cache redirects and opaque responses without handling the rejection.
+
+**Done:** Rewrote the worker: cache name `zytrixtoken-v2` (so old caches are dropped on activate), precache each file separately, every `respondWith` branch now ends in a real `Response` (a plain 503 "You are offline" text, or `Response.error()`), and `save()` stores only plain, successful, non-redirected responses and ignores cache write errors. Section 5 (PWA) updated.
+
+**Files changed:** `public/sw.js`, `session.md`. The protected deposit block was not touched.
+
+**Checks:** `node --check public/sw.js` passes. A Node simulation with `fetch` always failing and an empty cache: a navigation to `/auth/login` gets a 503 `Response`, another GET gets `Response.error()`; neither is `undefined`. Not run: `npm run build`, a real browser (the old worker stays active until the page is reloaded twice or "Update on reload" is ticked in DevTools > Application > Service Workers).
+
+**Left open:** If the owner still sees the sign-in page fail while online, the cause is something else (the new worker has to be active first); check the Network tab for `/auth/login`. Not committed.
