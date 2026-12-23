@@ -63,7 +63,7 @@ export const api = {
     return call<WalletRequest>("/api/deposits", { method: "POST", body: form });
   },
 
-  submitWithdrawal: (input: { amount: number; phone: string; network: string; pin: string }) =>
+  submitWithdrawal: (input: { amount: number; phone: string; network: string }) =>
     call<WalletRequest>("/api/withdrawals", json(input)),
 
   submitTicket: (input: { subject: string; message: string }) => call<Ticket>("/api/tickets", json(input)),

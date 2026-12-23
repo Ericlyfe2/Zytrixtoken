@@ -1,9 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { CheckCircle2, Lock, Phone, Wallet } from "lucide-react";
+import { CheckCircle2, Phone, Wallet } from "lucide-react";
 import { btnGhost, btnHighlight, Eyebrow, Field, FormMessage, HeroCard, inputClass, Panel, withIcon } from "@/components/app/ui";
-import { SecretCodeInput } from "@/components/app/secret-code-input";
 import { useUser } from "@/components/app/user-shell";
 import { cn } from "@/lib/utils";
 import { api } from "@/lib/api/client";
@@ -18,7 +17,6 @@ export function WithdrawScreen() {
   const [amount, setAmount] = useState("");
   const [network, setNetwork] = useState(NETWORKS[0]);
   const [phone, setPhone] = useState(member.phone);
-  const [pin, setPin] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [done, setDone] = useState<WalletRequest | null>(null);
@@ -32,7 +30,7 @@ export function WithdrawScreen() {
       return;
     }
     setPending(true);
-    const result = await api.submitWithdrawal({ amount: pesewas, phone, network, pin });
+    const result = await api.submitWithdrawal({ amount: pesewas, phone, network });
     setPending(false);
     if (!result.ok) {
       setError(result.error);
@@ -40,7 +38,6 @@ export function WithdrawScreen() {
     }
     setDone(result.value);
     setAmount("");
-    setPin("");
     await refresh();
   }
 
@@ -122,10 +119,6 @@ export function WithdrawScreen() {
 
           <Field label="Payout phone number" icon={Phone} htmlFor="phone">
             <input id="phone" type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className={cn(inputClass, withIcon)} />
-          </Field>
-
-          <Field label="4-digit secret code" icon={Lock} htmlFor="pin">
-            <SecretCodeInput value={pin} onChange={setPin} />
           </Field>
 
           {error ? <FormMessage tone="error">{error}</FormMessage> : null}

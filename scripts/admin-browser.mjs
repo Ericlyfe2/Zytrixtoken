@@ -243,7 +243,7 @@ try {
   await settle();
   clean("wallet credit");
 
-  const withdrawal = await member("/api/withdrawals", json({ amount: 2000, phone: people.member.phone, network: "MTN Mobile Money", pin: "1234" }));
+  const withdrawal = await member("/api/withdrawals", json({ amount: 2000, phone: people.member.phone, network: "MTN Mobile Money" }));
   check("withdrawal: member request accepted", withdrawal.ok, String(withdrawal.status));
   await go("withdrawals");
   const row = page.locator("tbody tr", { hasText: people.member.username });

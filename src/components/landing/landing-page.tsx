@@ -11,7 +11,7 @@ const links = [
 ];
 
 const chips = [
-  { icon: ShieldCheck, label: "Secret code on every money request" },
+  { icon: ShieldCheck, label: "Secret code on every deposit" },
   { icon: History, label: "Clear request history" },
   { icon: LifeBuoy, label: "Support in one place" },
 ];

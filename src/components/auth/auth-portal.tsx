@@ -227,7 +227,7 @@ export function AuthPortal({ mode }: { mode: Mode }) {
                 <Field label="Confirm password" icon={ShieldCheck} htmlFor="confirm">
                   <PasswordInput id="confirm" name="confirm" autoComplete="new-password" placeholder="Repeat password" />
                 </Field>
-                <Field label="4-digit secret code" icon={KeyRound} htmlFor="pin" hint="You will enter this code to confirm deposits and withdrawals. Do not share it.">
+                <Field label="4-digit secret code" icon={KeyRound} htmlFor="pin" hint="You will enter this code to confirm deposits. Do not share it.">
                   <PinInput />
                 </Field>
               </>

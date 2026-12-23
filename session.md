@@ -16,7 +16,7 @@ Zytrixtoken (renamed from Veltrixtoken on 2026-12-15) is a **mobile-first token 
 - Visitors see a landing page and create an account (username, phone number, email, password typed twice, 4-digit secret code) or sign in with **email and password**. Registering creates a wallet ID like `ZTX-WAL-123456` (wallets created before the rename keep their `VTX-WAL-` ID).
 - Members have five tabs: Home, Deposit, Withdraw, Activity, Support.
 - A **deposit** is: pick a package, enter the 12-character token number, the secret code and the payment phone, attach a payment screenshot. It stays *pending* until an administrator approves it, which credits the wallet. **Each package has its own payment amount and its own credit amount, set by the administrator.** The payment amount goes to the withdrawable balance and the rest (promo credit) goes to a separate, non-withdrawable promo balance. The member page shows both. A pending request keeps the amounts it was submitted with, so a later package edit never changes it. Since 2026-12-14, the package fields are `pay_amount` (generated from `amount`), writable `credit_amount`, `label`, `order_index` (from `sort_order`), `is_shown` (from `active`), `description` and timestamps.
-- A **withdrawal** holds the amount at once (so it cannot be requested twice), then the administrator approves it (paid out by hand) or rejects it (amount returns to the wallet).
+- A **withdrawal** (no secret code, since 2026-12-23) holds the amount at once (so it cannot be requested twice), then the administrator approves it (paid out by hand) or rejects it (amount returns to the wallet).
 - `/admin` shows requests with a screenshot viewer, approve/reject (with a confirm step and optional note), deposit packages (amount, label, display order, shown/hidden), payment instructions, the WhatsApp number, members and support tickets.
 
 It runs on real server infrastructure, but it is not yet a financial product:
@@ -152,7 +152,7 @@ Outside the repository, the parent folder holds screenshots (`*.png`) and `.play
 | `/user` | redirect | Goes to `/user/home` |
 | `/user/home` | `pages/home-screen.tsx` | Balance, wallet ID (copy), request count, account, quick actions, latest requests |
 | `/user/deposit` | `pages/deposit-screen.tsx` | Package picker showing what is paid and credited, token number, secret code, phone, screenshot (preview), submit |
-| `/user/withdraw` | `pages/withdraw-screen.tsx` | Amount, payout network and phone, secret code |
+| `/user/withdraw` | `pages/withdraw-screen.tsx` | Amount, payout network and phone |
 | `/user/activity` | `pages/activity-screen.tsx` | All requests, filter by type and status |
 | `/user/support` | `pages/support-screen.tsx` | FAQ, WhatsApp link (if set), ticket form, own tickets |
 | `/admin/login` | `admin/admin-login.tsx` | Administrator sign-in with a username (any capitals) and password. `POST /api/admin/login` checks the password through Neon Auth and returns its cookie. Five wrong tries lock that username for 15 minutes |
@@ -210,7 +210,7 @@ The browser store (`lib/wallet/store.ts`, `localStorage["vt-demo-db-v1"]`) and t
 - `settings.deposit_multiplier` and `settings.promotion_enabled` remain only for older builds and are not read by the deposit flow.
 - Only an admin can change the rate: `PUT /api/admin/settings` validates it, saves the settings row and the `audit_log` entry in one statement, and non-admins get 404. The deposit route reads the saved rate on the server; the browser never sends a rate or a credit.
 - **Balance changes only through SQL functions**: `approve_request`, `reject_request`, `adjust_wallet` (manual credit or debit, one per idempotency key), `create_withdrawal` (takes a `for update` row lock, so a second approval cannot pay twice).
-- The **4-digit secret code** is a confirmation factor, not a login factor. It is hashed with scrypt on the server (`src/lib/server/pin.ts`), checked on deposit and withdrawal, and 5 wrong tries in 15 minutes are refused (counted in `rate_events`).
+- The **4-digit secret code** is a confirmation factor, not a login factor. It is hashed with scrypt on the server (`src/lib/server/pin.ts`), checked on deposit only (not on withdrawal since 2026-12-23), and 5 wrong tries in 15 minutes are refused (counted in `rate_events`).
 - **Admin** is `members.role = 'admin'`, created by `scripts/admin-bootstrap.mjs`. Admins sign in at `/admin/login` with username and password; Neon Auth checks the password. Non-admins get 404 on `/api/admin/*`.
 - **Website text and FAQ** come from `site_content` and `faqs` (`lib/server/content.ts`). The public pages and the member layout render on every request, so a saved change shows at once. Stored text that still carries the old brand name is shown with the new one.
 - **Maintenance mode** replaces the member screens with the saved notice, and the deposit and withdrawal APIs answer 503.
@@ -1804,3 +1804,15 @@ Committed and pushed to `main` after "Yes, push to main".
 **Checks:** `npx tsc --noEmit`, `npm run lint`, `npm run build` passed (guard: protected deposit block unchanged); login verification above returned 200.
 
 **Left open:** Other accounts still have no saved password until they sign in, change it or an administrator resets it. The owner requested that `nicklaus4lyfe30`'s password equal its username, which is a weak password; the member should change it later. These changes are not committed or deployed.
+
+### 2026-12-23: No secret code on withdrawals
+
+**Request:** "remove this when the user is withdrawing he does not need to type any secret code" (screenshot of the 4-digit secret code field).
+
+**Done:** Removed the field from the withdrawal screen and the secret code check and wrong-code limit from `POST /api/withdrawals`. The signed-in session, account status checks, hourly request limit, balance check and administrator review are unchanged. Sign-up hint and landing trust line now mention deposits only. Deposits still ask for the code.
+
+**Files changed:** `src/components/app/pages/withdraw-screen.tsx`, `src/app/api/withdrawals/route.ts`, `src/lib/api/client.ts`, `src/components/auth/auth-portal.tsx`, `src/components/landing/landing-page.tsx`, `scripts/admin-e2e.mjs`, `scripts/admin-browser.mjs`, `session.md`.
+
+**Checks:** `tsc`, lint and build (including the protected deposit check) passed. End-to-end scripts not run: they write to the database in `.env.local`, currently production.
+
+**Left open:** `scripts/e2e.mjs` still sends a `pin` with withdrawals; the server ignores it. Committed and pushed to `main` at the owner's request.

@@ -1,9 +1,7 @@
 import { ApiError, rateLimit, readJson, requireMember, route, str } from "@/lib/server/api";
 import { requestRef } from "@/lib/server/ids";
 import { toRequest, type RequestRow } from "@/lib/server/mappers";
-import { verifyPin } from "@/lib/server/pin";
-import { countRecent, recordEvent } from "@/lib/server/limits";
-import { normalizePhone, validatePin } from "@/lib/wallet/validate";
+import { normalizePhone } from "@/lib/wallet/validate";
 import { readSettings } from "@/lib/server/data";
 
 export const dynamic = "force-dynamic";
@@ -19,16 +17,12 @@ export async function POST(request: Request) {
     if (member.status === "suspended") throw new ApiError("This account is suspended. Contact support.", 403);
     if (member.can_withdraw === false) throw new ApiError("Withdrawals are turned off for this account. Contact support.", 403);
 
-    if ((await countRecent(`pin:${member.id}`, 15)) >= 5) {
-      throw new ApiError("Too many wrong secret codes. Wait 15 minutes and try again.", 429);
-    }
     await rateLimit(`withdraw:${member.id}`, 10, 60, "You have sent many withdrawal requests this hour. Try again later.");
 
     const body = await readJson(request);
     const amount = body.amount;
     const phone = normalizePhone(str(body.phone));
     const network = str(body.network);
-    const pin = str(body.pin);
 
     if (typeof amount !== "number" || !Number.isSafeInteger(amount) || amount <= 0) {
       throw new ApiError("Enter an amount greater than zero.");
@@ -40,14 +34,6 @@ export async function POST(request: Request) {
     const settings = await readSettings();
     if (amount < settings.withdrawMin) throw new ApiError(`The smallest withdrawal is ${(settings.withdrawMin / 100).toFixed(2)} cedis.`);
     if (amount > settings.withdrawMax) throw new ApiError(`The largest withdrawal is ${(settings.withdrawMax / 100).toFixed(2)} cedis.`);
-    const pinError = validatePin(pin);
-    if (pinError) throw new ApiError(pinError);
-
-    if (!verifyPin(pin, member.pin_hash)) {
-      await recordEvent(`pin:${member.id}`);
-      throw new ApiError("That secret code is not correct.");
-    }
-
     try {
       const rows = await queryWithdrawal(member.id, amount, phone, network);
       return Response.json(toRequest(rows));

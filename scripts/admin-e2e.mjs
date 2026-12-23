@@ -362,7 +362,7 @@ try {
   check("payments: editing one field keeps the others", method.ok && method.body.recipientPhone === "0244000111" && method.body.network === "MTN" && method.body.active === false, JSON.stringify(method.body).slice(0, 200));
 
   await login.json("/api/admin/settings", "PUT", { maintenanceMode: true, maintenanceMessage: "E2E maintenance" });
-  const paused = await member.json("/api/withdrawals", "POST", { amount: 10, phone: memberPhone, network: "MTN", pin });
+  const paused = await member.json("/api/withdrawals", "POST", { amount: 10, phone: memberPhone, network: "MTN" });
   check("maintenance: withdrawals are refused", paused.status === 503, `status ${paused.status}`);
   const pausedPage = await member.json("/user/home");
   check("maintenance: member screens show the notice", String(pausedPage.body).includes("E2E maintenance"));
