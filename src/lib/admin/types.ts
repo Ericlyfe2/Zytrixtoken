@@ -26,6 +26,12 @@ export interface AdminMemberRow {
   depositsTotal: number;
   withdrawalsTotal: number;
   pendingCount: number;
+  /** Withdrawal stage: null = neutral, 0-4 progression. */
+  stage: number | null;
+  /** Admin-controlled blocked flag. */
+  blocked: boolean;
+  /** Running total of approved deposits in pesewas. */
+  totalDeposited: number;
 }
 
 export interface WalletAdjustment {

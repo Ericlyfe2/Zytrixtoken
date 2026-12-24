@@ -1,10 +1,11 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { Ban, CheckCircle2, Copy, Download, KeyRound, Pencil, Search, Wallet } from "lucide-react";
+import { Ban, CheckCircle2, Copy, Download, KeyRound, Lock, Pencil, Search, Unlock, Wallet } from "lucide-react";
 import { adminApi, qs, type MemberDetailResponse, type MemberListResponse } from "@/lib/admin/api";
 import type { AdminMemberRow } from "@/lib/admin/types";
 import { formatDateTime, formatMoney } from "@/lib/wallet/format";
 import { cn } from "@/lib/utils";
+import { normalizeStage, stageLabel } from "@/lib/wallet/stage";
 import {
   Badge,
   Card,
@@ -372,6 +373,55 @@ function MemberDetail({ id, onClose, onChanged, onOpenWallet }: { id: string; on
             </label>
           </div>
 
+          {/* Stage gate controls. */}
+          <div className="rounded-xl border border-border bg-surface px-4 py-3.5 sm:px-5">
+            <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-text-muted">Withdrawal stage</p>
+            <div className="flex flex-wrap items-center gap-3">
+              <select
+                value={member.stage === null ? "null" : String(member.stage)}
+                disabled={busy}
+                onChange={(e) => {
+                  const val = e.target.value === "null" ? null : Number(e.target.value);
+                  void patch({ id, stage: val }, `Stage set to ${val === null ? "Neutral" : `Stage ${val}`}.`);
+                }}
+                aria-label="Withdrawal stage"
+                className={cn(input, "w-40")}
+              >
+                <option value="null">Neutral</option>
+                <option value="0">Stage 0</option>
+                <option value="1">Stage 1</option>
+                <option value="2">Stage 2</option>
+                <option value="3">Stage 3</option>
+                <option value="4">Stage 4 (VIP)</option>
+              </select>
+              {member.blocked ? (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void patch({ id, blocked: false }, "Account unblocked.")}
+                  className="inline-flex h-10 items-center gap-2 rounded-xl bg-emerald-50 px-4 text-sm font-semibold text-emerald-700 transition hover:bg-emerald-100 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <Unlock size={14} aria-hidden="true" /> Unblock
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void patch({ id, blocked: true }, "Account blocked.")}
+                  className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#FEE2E2] px-4 text-sm font-semibold text-[#DC2626] transition hover:bg-[#FDD5D5] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <Lock size={14} aria-hidden="true" /> Block
+                </button>
+              )}
+            </div>
+            <p className="mt-2 text-xs text-text-muted">
+              Approved deposits: <span className="font-semibold text-text">{formatMoney(member.totalDeposited)}</span>.
+              {member.stage !== null && member.stage >= 2 ? (
+                <> Min withdrawal: <span className="font-semibold text-text">{formatMoney(member.stage === 2 ? 10_000_00 : member.stage === 3 ? 40_000_00 : member.stage === 4 ? 50_000_00 : 550_00)}</span>.</>
+              ) : null}
+            </p>
+          </div>
+
           {/* Internal note. */}
           <div>
             <label htmlFor="admin-note" className="mb-2 block text-sm font-semibold leading-5 text-text">
@@ -450,6 +500,13 @@ function MemberDetail({ id, onClose, onChanged, onOpenWallet }: { id: string; on
                   <Info label="JOINED" value={formatDateTime(member.createdAt)} />
                   <div className="hidden sm:block" aria-hidden="true" />
                   <Info label="PENDING REQUESTS" value={String(member.pendingCount)} />
+                  <Info label="STAGE" value={
+                    <span className="flex items-center gap-2">
+                      {stageLabel(normalizeStage(member.stage))}
+                      {member.blocked ? <span className="rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-700 dark:bg-red-900/30 dark:text-red-400">Blocked</span> : null}
+                    </span>
+                  } />
+                  <Info label="TOTAL DEPOSITED" value={formatMoney(member.totalDeposited)} />
                 </dl>
               ) : (
                 <div className="max-h-80 overflow-y-auto pr-1 text-sm">

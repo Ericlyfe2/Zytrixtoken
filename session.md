@@ -1816,3 +1816,24 @@ Committed and pushed to `main` after "Yes, push to main".
 **Checks:** `tsc`, lint and build (including the protected deposit check) passed. End-to-end scripts not run: they write to the database in `.env.local`, currently production.
 
 **Left open:** `scripts/e2e.mjs` still sends a `pin` with withdrawals; the server ignores it. Committed and pushed to `main` at the owner's request.
+
+### 2026-12-24: Wire in withdrawal stage-gate system
+
+**Request:** Adapt the stage-gated withdrawal system described in `stage.md` (from the StakePoint/XenBet codebase) into the Zytrixtoken project. The source uses Express + KV store + Socket.IO; the target uses Next.js + Postgres + no sockets. Business logic was adapted to the existing architecture.
+
+**Done:**
+- **Database migration** (`db/migrations/0011_stage_gates.sql`): adds `stage smallint`, `blocked boolean default false`, `total_deposited bigint default 0` to `members`. Backfills `total_deposited` from existing approved deposits. Updates `approve_request` SQL function to increment `total_deposited` on deposit approval and auto-promote `null → 0` when cumulative deposits reach 100,000 pesewas (GHS 1,000).
+- **Shared constants and helpers** (`src/lib/wallet/stage.ts`): `MIN_WITHDRAW`, `MAX_WITHDRAW`, `WITHDRAW_DEPOSIT_RATIO` (10%), `STAGE_MIN_WITHDRAW` (stage 2: 10k, 3: 40k, 4: 50k), `BACKDOOR_PHONES`, `normalizeStage`, `isBackdoorUser`, `stageMinWithdraw`, `stageLabel`, `WithdrawGateCode`/`WithdrawGateError` types.
+- **Member types updated**: `Member` in `src/lib/wallet/types.ts`, `MemberRow` in `src/lib/server/mappers.ts`, `AdminMemberRow` in `src/lib/admin/types.ts` all gained `stage`, `blocked`, `totalDeposited` fields. The `toMember()` mapper maps them.
+- **Withdrawal API rewritten** (`src/app/api/withdrawals/route.ts`): full gate chain matching `stage.md`: (1) blocked gate (except stage 3), (2) stage gate (null/0/1 blocked), (3) stage-specific minimum, (4) global max, (5) deposit-ratio 10% gate, (6) stage 3 blocked lock, (7) admin settings min/max + balance check via SQL function.
+- **Withdraw screen rewritten** (`src/components/app/pages/withdraw-screen.tsx`): stage-aware UI with balance info panel showing stage, blocked status, deposit total and withdrawal capacity. Client-side gate pre-checks with four modals: deposit required, additional deposit needed (10% rule), account blocked, and confirm withdrawal.
+- **Admin member PATCH** (`src/app/api/admin/members/route.ts`): added `stage` (nullable int 0-4) and `blocked` (boolean) to the zod schema, SET logic, RETURNING clause, Row interface, toRow mapper and SELECT query.
+- **Admin member detail** (`src/app/api/admin/members/[id]/route.ts`): added new columns to DetailRow, SELECT and response object.
+- **Admin API client** (`src/lib/admin/api.ts`): `updateMember` input type now accepts `stage` and `blocked`.
+- **Admin member panel** (`src/components/app/admin/sections/members-section.tsx`): added a "Withdrawal stage" control section with a stage dropdown and block/unblock button, plus stage/blocked/totalDeposited in the Profile tab.
+
+**Files changed:** `db/migrations/0011_stage_gates.sql` (new), `src/lib/wallet/stage.ts` (new), `src/lib/wallet/types.ts`, `src/lib/server/mappers.ts`, `src/lib/admin/types.ts`, `src/lib/admin/api.ts`, `src/app/api/withdrawals/route.ts`, `src/app/api/admin/members/route.ts`, `src/app/api/admin/members/[id]/route.ts`, `src/components/app/pages/withdraw-screen.tsx`, `src/components/app/admin/sections/members-section.tsx`, `session.md`.
+
+**Checks:** `npx tsc --noEmit` passed (zero errors). `npm run protect` passed (protected deposit block unchanged).
+
+**Left open:** Migration `0011_stage_gates.sql` has not been applied to the database yet. Socket.IO realtime events from `stage.md` were not implemented — the existing polling model covers it. `scripts/e2e.mjs` does not test the new gates. Not committed or deployed.
