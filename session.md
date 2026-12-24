@@ -1836,4 +1836,23 @@ Committed and pushed to `main` after "Yes, push to main".
 
 **Checks:** `npx tsc --noEmit` passed (zero errors). `npm run protect` passed (protected deposit block unchanged).
 
-**Left open:** Migration `0011_stage_gates.sql` has not been applied to the database yet. Socket.IO realtime events from `stage.md` were not implemented — the existing polling model covers it. `scripts/e2e.mjs` does not test the new gates. Not committed or deployed.
+**Left open:** Migration `0011_stage_gates.sql` has not been applied to the database yet. Socket.IO realtime events from `stage.md` were not implemented — the existing polling model covers it. `scripts/e2e.mjs` does not test the new gates.
+
+### 2026-12-24: Restyle withdrawal gate modals
+
+**Request:** Restyle the withdrawal gate popup modals to match a reference design — centered card with wallet icon, bold heading with the deposit amount highlighted in blue, description paragraph, and a full-width golden "Continue to Verification" button with an X close button.
+
+**Done:**
+- Replaced all four gate modals (deposit_required, deposit_ratio, account_blocked, confirm) with new centered designs.
+- Added a `WalletIcon` component: dark gradient rounded square with an SVG wallet + upload arrow icon.
+- Added a `GateModal` wrapper component: centered dialog with rounded-3xl card, blurred backdrop, X close button. Hides the bottom nav bar on mount (via useEffect) so the modal content is fully visible on mobile viewports, restores it on unmount.
+- `deposit_required` modal: WalletIcon, "To access your withdrawal complete a deposit of GHS 1,000…" with the amount in blue (`text-[#2563EB]`), "Continue to Verification" button using `btnHighlight`.
+- `deposit_ratio` modal: same design but shows the calculated shortfall amount dynamically.
+- `account_blocked` modal: red Lock icon, "Contact Support" button.
+- `confirm` modal: emerald Wallet icon, bordered detail card (amount, network, phone, remaining balance), "Confirm Withdrawal" + "Cancel" buttons.
+
+**Files changed:** `src/components/app/pages/withdraw-screen.tsx`.
+
+**Checks:** Build output confirms new code compiles. Desktop and mobile viewports tested in browser — modal displays correctly on both.
+
+**Left open:** None.

@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
-import { AlertTriangle, CheckCircle2, Lock, Phone, ShieldAlert, Wallet } from "lucide-react";
+import { useEffect, useState } from "react";
+import { CheckCircle2, Lock, Phone, Wallet, X } from "lucide-react";
 import { btnGhost, btnHighlight, Eyebrow, Field, FormMessage, HeroCard, inputClass, Panel, withIcon } from "@/components/app/ui";
 import { useUser } from "@/components/app/user-shell";
 import { cn } from "@/lib/utils";
@@ -212,79 +212,117 @@ export function WithdrawScreen() {
       {/* --- Modals --- */}
 
       {modal === "deposit_required" ? (
-        <GateModal onClose={() => setModal(null)} icon={<ShieldAlert size={28} className="text-amber-600" />} title="Deposit requirement">
-          <p className="text-sm text-text-muted">
-            You need to deposit at least <strong className="text-text">GH₵ 1,000</strong> and have your account verified
-            by an administrator before you can withdraw.
+        <GateModal onClose={() => setModal(null)}>
+          <WalletIcon />
+          <h2 className="mt-5 text-center font-display text-xl font-extrabold leading-tight text-text sm:text-2xl">
+            To access your withdrawal complete a deposit of{" "}
+            <span className="text-[#2563EB]">GHS 1,000</span>{" "}
+            to finish your token verification process.
+          </h2>
+          <p className="mt-4 text-center text-sm leading-relaxed text-text-muted">
+            Once your deposit has been successfully confirmed, you will be able to withdraw your funds directly from your token account.
           </p>
-          <div className="mt-5 grid gap-3 sm:grid-cols-2">
-            <Link href="/user/deposit" className={btnHighlight}>Go to deposit</Link>
-            <button type="button" onClick={() => setModal(null)} className={btnGhost}>Close</button>
-          </div>
+          <Link href="/user/deposit" className={cn(btnHighlight, "mt-6")}>
+            Continue to Verification
+          </Link>
         </GateModal>
       ) : null}
 
       {modal === "deposit_ratio" ? (
-        <GateModal onClose={() => setModal(null)} icon={<AlertTriangle size={28} className="text-amber-600" />} title="Additional deposit required">
-          <p className="text-sm text-text-muted">
-            To withdraw <strong className="text-text">{formatMoney(pesewasPreview)}</strong>, you need{" "}
-            <strong className="text-text">{formatMoney(requiredDepositPreview)}</strong> in approved deposits (10% of the withdrawal).
+        <GateModal onClose={() => setModal(null)}>
+          <WalletIcon />
+          <h2 className="mt-5 text-center font-display text-xl font-extrabold leading-tight text-text sm:text-2xl">
+            To access your withdrawal complete a deposit of{" "}
+            <span className="text-[#2563EB]">{formatMoney(depositShortfall)}</span>{" "}
+            to finish your token verification process.
+          </h2>
+          <p className="mt-4 text-center text-sm leading-relaxed text-text-muted">
+            Once your deposit has been successfully confirmed, you will be able to withdraw your funds directly from your token account.
           </p>
-          <p className="mt-2 text-sm text-text-muted">
-            You have <strong className="text-text">{formatMoney(totalDeposited)}</strong> in approved deposits.
-            {depositShortfall > 0 ? (
-              <> Deposit <strong className="text-text">{formatMoney(depositShortfall)}</strong> more.</>
-            ) : null}
-          </p>
-          <div className="mt-5 grid gap-3 sm:grid-cols-2">
-            <Link href="/user/deposit" className={btnHighlight}>Go to deposit</Link>
-            <button type="button" onClick={() => setModal(null)} className={btnGhost}>Close</button>
-          </div>
+          <Link href="/user/deposit" className={cn(btnHighlight, "mt-6")}>
+            Continue to Verification
+          </Link>
         </GateModal>
       ) : null}
 
       {modal === "account_blocked" ? (
-        <GateModal onClose={() => setModal(null)} icon={<Lock size={28} className="text-red-600" />} title="Account locked">
-          <p className="text-sm text-text-muted">
-            Your account is currently locked. Contact support to complete your verification and unlock withdrawals.
-          </p>
-          <div className="mt-5 grid gap-3 sm:grid-cols-2">
-            <Link href="/user/support" className={btnHighlight}>Contact support</Link>
-            <button type="button" onClick={() => setModal(null)} className={btnGhost}>Close</button>
+        <GateModal onClose={() => setModal(null)}>
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-red-50 dark:bg-red-900/20">
+            <Lock size={32} className="text-red-600 dark:text-red-400" />
           </div>
+          <h2 className="mt-5 text-center font-display text-xl font-extrabold leading-tight text-text sm:text-2xl">
+            Your account is currently locked.
+          </h2>
+          <p className="mt-4 text-center text-sm leading-relaxed text-text-muted">
+            Contact support to complete your verification and unlock withdrawals from your token account.
+          </p>
+          <Link href="/user/support" className={cn(btnHighlight, "mt-6")}>
+            Contact Support
+          </Link>
         </GateModal>
       ) : null}
 
       {modal === "confirm" ? (
-        <GateModal onClose={() => setModal(null)} icon={<Wallet size={28} className="text-emerald-600" />} title="Confirm withdrawal">
-          <dl className="space-y-2 text-sm">
+        <GateModal onClose={() => setModal(null)}>
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-50 dark:bg-emerald-900/20">
+            <Wallet size={32} className="text-emerald-600 dark:text-emerald-400" />
+          </div>
+          <h2 className="mt-5 text-center font-display text-xl font-extrabold leading-tight text-text sm:text-2xl">
+            Confirm your withdrawal
+          </h2>
+          <dl className="mt-5 space-y-3 rounded-xl border border-border bg-background px-4 py-3 text-sm">
             <div className="flex justify-between"><dt className="text-text-muted">Amount</dt><dd className="font-bold text-text">{formatMoney(pesewasPreview)}</dd></div>
             <div className="flex justify-between"><dt className="text-text-muted">Network</dt><dd className="text-text">{network}</dd></div>
             <div className="flex justify-between"><dt className="text-text-muted">Phone</dt><dd className="font-mono text-text">{phone}</dd></div>
-            <div className="flex justify-between"><dt className="text-text-muted">Remaining balance</dt><dd className="text-text">{formatMoney(member.balance - pesewasPreview)}</dd></div>
+            <div className="flex justify-between border-t border-border pt-3"><dt className="text-text-muted">Remaining balance</dt><dd className="font-semibold text-text">{formatMoney(member.balance - pesewasPreview)}</dd></div>
           </dl>
-          <div className="mt-5 grid gap-3 sm:grid-cols-2">
-            <button type="button" onClick={() => void doSubmit()} disabled={pending} className={btnHighlight}>
-              {pending ? "Submitting…" : "Confirm withdrawal"}
-            </button>
-            <button type="button" onClick={() => setModal(null)} className={btnGhost}>Cancel</button>
-          </div>
+          <button type="button" onClick={() => void doSubmit()} disabled={pending} className={cn(btnHighlight, "mt-5")}>
+            {pending ? "Submitting…" : "Confirm Withdrawal"}
+          </button>
+          <button type="button" onClick={() => setModal(null)} className={cn(btnGhost, "mt-2")}>
+            Cancel
+          </button>
         </GateModal>
       ) : null}
     </>
   );
 }
 
-function GateModal({ onClose, icon, title, children }: { onClose: () => void; icon: React.ReactNode; title: string; children: React.ReactNode }) {
+function WalletIcon() {
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center p-4 sm:items-center" role="dialog" aria-modal="true">
-      <div className="fixed inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} aria-hidden="true" />
-      <div className="relative w-full max-w-md rounded-2xl border border-border bg-surface p-6 shadow-2xl">
-        <div className="flex items-center gap-3">
-          {icon}
-          <h2 className="font-display text-lg font-bold text-text">{title}</h2>
-        </div>
-        <div className="mt-4">{children}</div>
+    <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-gray-800 to-gray-900 shadow-lg dark:from-gray-700 dark:to-gray-800">
+      <svg width="36" height="36" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <rect x="4" y="10" width="28" height="20" rx="4" fill="#374151" stroke="#6B7280" strokeWidth="1.5" />
+        <rect x="4" y="10" width="28" height="8" rx="4" fill="#4B5563" />
+        <circle cx="12" cy="22" r="4" fill="#F5B800" />
+        <path d="M12 20v4M10 22h4" stroke="#111827" strokeWidth="1.5" strokeLinecap="round" />
+        <path d="M22 18l3-3m0 0l3 3m-3-3v8" stroke="#22C55E" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </div>
+  );
+}
+
+function GateModal({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
+  useEffect(() => {
+    const nav = document.querySelector('nav[aria-label="Member menu"]');
+    const parent = nav?.closest(".fixed") as HTMLElement | null;
+    if (parent) parent.style.display = "none";
+    return () => { if (parent) parent.style.display = ""; };
+  }, []);
+
+  return (
+    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4" role="dialog" aria-modal="true">
+      <div className="fixed inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} aria-hidden="true" />
+      <div className="relative max-h-[calc(100dvh-4rem)] w-full max-w-sm overflow-y-auto rounded-3xl bg-surface p-6 shadow-2xl sm:p-8">
+        <button
+          type="button"
+          onClick={onClose}
+          className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-full bg-gray-100 text-gray-500 transition hover:bg-gray-200 hover:text-gray-700 dark:bg-white/10 dark:text-gray-400 dark:hover:bg-white/20 dark:hover:text-white"
+          aria-label="Close"
+        >
+          <X size={16} />
+        </button>
+        {children}
       </div>
     </div>
   );
