@@ -28,14 +28,14 @@ export async function GET(request: Request) {
 
     const url = new URL(request.url);
     if (url.searchParams.get("format") === "csv") {
-      const labels = ["Neutral", "Stage 0", "Stage 1", "Stage 2", "Stage 3", "Stage 4"];
+      const names = ["Neutral", "In review", "Verified", "Trusted", "Approved", "VIP"];
       const keys = ["null", "0", "1", "2", "3", "4"];
       return csvResponse(
         "zytrixtoken-player-stages.csv",
-        ["Stage", "Label", "Members", "% of base"],
+        ["Stage", "Name", "Members", "% of base"],
         keys.map((k, i) => {
           const n = counts[k] ?? 0;
-          return [labels[i], k === "null" ? "Neutral" : `Stage ${k}`, String(n), total ? ((n / total) * 100).toFixed(1) + "%" : "0%"];
+          return [k === "null" ? "Neutral" : `Stage ${k}`, names[i], String(n), total ? ((n / total) * 100).toFixed(1) + "%" : "0%"];
         }),
       );
     }

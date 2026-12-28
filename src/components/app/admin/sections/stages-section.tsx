@@ -25,7 +25,7 @@ const STAGES = [
     ring: "ring-neutral-500/30",
     iconBg: "bg-neutral-300 dark:bg-neutral-600",
     iconText: "text-neutral-700 dark:text-neutral-200",
-    desc: 'Automatic \u2014 reached via a qualifying approved deposit while Neutral. Shows the "Withdrawal Deposit Required" popup (15% of withdrawal: 5% tax + 10% processing). Min withdrawal GHS 550.',
+    desc: 'Automatic — reached via a qualifying approved deposit while Neutral. Shows the "Withdrawal Deposit Required" popup (15% of withdrawal: 5% tax + 10% processing). Min withdrawal GHS 550.',
   },
   {
     key: "1",
@@ -35,7 +35,7 @@ const STAGES = [
     ring: "ring-blue-500/30",
     iconBg: "bg-blue-500",
     iconText: "text-white",
-    desc: 'Manual \u2014 admin promotes from Stage 0. Still gated behind the "Deposit requirement" popup (GHS 1,000). Min withdrawal GHS 550.',
+    desc: 'Manual — admin promotes from Stage 0. Still gated behind the "Deposit requirement" popup (GHS 1,000). Min withdrawal GHS 550.',
   },
   {
     key: "2",
@@ -45,7 +45,7 @@ const STAGES = [
     ring: "ring-orange-500/30",
     iconBg: "bg-orange-500",
     iconText: "text-white",
-    desc: '"Additional deposit required" popup \u2014 must have approved deposits \u2265 10% of the withdrawal amount. Min withdrawal GHS 10,000.',
+    desc: '"Additional deposit required" popup — must have approved deposits ≥ 10% of the withdrawal amount. Min withdrawal GHS 10,000.',
   },
   {
     key: "3",
@@ -55,7 +55,7 @@ const STAGES = [
     ring: "ring-red-500/30",
     iconBg: "bg-red-500",
     iconText: "text-white",
-    desc: 'Auto-locks the account the moment it enters this stage. Two conditions, in order: (1) approved deposits \u2265 10% of the withdrawal amount ("Additional deposit required" popup); (2) once that is met, the "account blocked" popup shows until an admin unblocks. Min withdrawal GHS 40,000.',
+    desc: 'Auto-locks the account the moment it enters this stage. Two conditions, in order: (1) approved deposits ≥ 10% of the withdrawal amount ("Additional deposit required" popup); (2) once that is met, the "account blocked" popup shows until an admin unblocks. Min withdrawal GHS 40,000.',
   },
   {
     key: "4",
@@ -65,7 +65,7 @@ const STAGES = [
     ring: "ring-emerald-500/30",
     iconBg: "bg-emerald-500",
     iconText: "text-white",
-    desc: 'No blocks \u2014 but still needs approved deposits \u2265 10% of the withdrawal amount ("Additional deposit required" popup if not yet met, rare for VIP accounts). Min withdrawal GHS 50,000.',
+    desc: 'No blocks — but still needs approved deposits ≥ 10% of the withdrawal amount ("Additional deposit required" popup if not yet met, rare for VIP accounts). Min withdrawal GHS 50,000.',
   },
 ] as const;
 
@@ -107,7 +107,7 @@ export function StagesSection() {
               <RefreshCw size={14} className={loading ? "animate-spin" : ""} /> Refresh
             </button>
             <a href="/api/admin/stages?format=csv" className={cn(buttonQuiet, "gap-1.5")} download>
-              <Download size={14} /> Export CSV
+              <Download size={14} aria-hidden="true" /> Export CSV
             </a>
           </div>
         }
