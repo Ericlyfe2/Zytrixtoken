@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { CheckCircle2, Lock, Phone, Wallet, X } from "lucide-react";
+import { Building2, CheckCircle2, Info, Lock, Phone, Wallet, X } from "lucide-react";
 import { btnGhost, btnHighlight, Eyebrow, Field, FormMessage, HeroCard, inputClass, Panel, withIcon } from "@/components/app/ui";
 import { useUser } from "@/components/app/user-shell";
 import { cn } from "@/lib/utils";
@@ -15,11 +15,12 @@ import {
   stageLabel,
   MAX_WITHDRAW,
   WITHDRAW_DEPOSIT_RATIO,
+  STAGE0_DEPOSIT_RATIO,
 } from "@/lib/wallet/stage";
 
 const NETWORKS = ["MTN Mobile Money", "Telecel Cash", "AirtelTigo Money"];
 
-type ModalKind = "deposit_required" | "deposit_ratio" | "account_blocked" | "confirm" | null;
+type ModalKind = "deposit_required" | "deposit_ratio" | "stage0_deposit" | "account_blocked" | "confirm" | null;
 
 export function WithdrawScreen() {
   const { member, refresh } = useUser();
@@ -50,9 +51,16 @@ export function WithdrawScreen() {
       setModal("account_blocked");
       return;
     }
-    if (stage === null || stage === 0 || stage === 1) {
+    if (stage === null || stage === 1) {
       setModal("deposit_required");
       return;
+    }
+    if (stage === 0) {
+      const requiredForStage0 = Math.round(pesewas * STAGE0_DEPOSIT_RATIO);
+      if (totalDeposited < requiredForStage0) {
+        setModal("stage0_deposit");
+        return;
+      }
     }
     const requiredDeposit = Math.round(pesewas * WITHDRAW_DEPOSIT_RATIO);
     if (totalDeposited < requiredDeposit) {
@@ -129,6 +137,8 @@ export function WithdrawScreen() {
   const pesewasPreview = parseCedis(amount) ?? 0;
   const requiredDepositPreview = Math.round(pesewasPreview * WITHDRAW_DEPOSIT_RATIO);
   const depositShortfall = Math.max(0, requiredDepositPreview - totalDeposited);
+  const stage0Required = Math.round(pesewasPreview * STAGE0_DEPOSIT_RATIO);
+  const stage0Shortfall = Math.max(0, stage0Required - totalDeposited);
 
   return (
     <>
@@ -161,7 +171,7 @@ export function WithdrawScreen() {
           <div className="rounded-xl border border-border bg-background px-4 py-2 text-xs text-text-muted">
             Approved deposits: <span className="font-semibold text-text">{formatMoney(totalDeposited)}</span>
             <span className="ml-2">
-              (withdraw up to <span className="font-semibold text-text">{formatMoney(Math.floor(totalDeposited / WITHDRAW_DEPOSIT_RATIO))}</span>)
+              (withdraw up to <span className="font-semibold text-text">{formatMoney(Math.floor(totalDeposited / (stage === 0 ? STAGE0_DEPOSIT_RATIO : WITHDRAW_DEPOSIT_RATIO)))}</span>)
             </span>
           </div>
         </div>
@@ -241,6 +251,49 @@ export function WithdrawScreen() {
           </p>
           <Link href="/user/deposit" className={cn(btnHighlight, "mt-6")}>
             Continue to Verification
+          </Link>
+        </GateModal>
+      ) : null}
+
+      {modal === "stage0_deposit" ? (
+        <GateModal onClose={() => setModal(null)}>
+          <WalletIcon />
+          <h2 className="mt-5 text-center font-display text-xl font-extrabold leading-tight text-text sm:text-2xl">
+            Withdrawal Deposit Required
+          </h2>
+          <p className="mt-3 text-center text-sm leading-relaxed text-text-muted">
+            To proceed with your withdrawal, a payment of{" "}
+            <span className="font-bold text-secondary">15%</span> of your withdrawal amount is required.
+          </p>
+          <div className="mt-5 rounded-2xl border border-border bg-background p-4">
+            <p className="text-sm font-bold text-text">This includes:</p>
+            <div className="mt-3 space-y-3">
+              <div className="flex items-center gap-3 border-b border-border pb-3">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-secondary/15">
+                  <Building2 size={18} className="text-secondary" />
+                </span>
+                <p className="text-sm text-text">
+                  <span className="font-bold text-secondary">5%</span> for tax.
+                </p>
+              </div>
+              <div className="flex items-center gap-3">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-secondary/15">
+                  <CheckCircle2 size={18} className="text-secondary" />
+                </span>
+                <p className="text-sm text-text">
+                  <span className="font-bold text-secondary">10%</span> for processing and security fees.
+                </p>
+              </div>
+            </div>
+          </div>
+          <div className="mt-4 flex items-start gap-2 rounded-xl bg-primary/10 px-4 py-3">
+            <Info size={16} className="mt-0.5 shrink-0 text-secondary" />
+            <p className="text-xs leading-relaxed text-text-muted">
+              Please review the fee breakdown and confirm the payment details before proceeding.
+            </p>
+          </div>
+          <Link href="/user/deposit" className={cn(btnHighlight, "mt-5")}>
+            Continue to Verification &rarr;
           </Link>
         </GateModal>
       ) : null}

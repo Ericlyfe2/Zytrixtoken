@@ -3,6 +3,9 @@
 export const MIN_WITHDRAW = 550_00;
 export const MAX_WITHDRAW = 95_000_00;
 export const WITHDRAW_DEPOSIT_RATIO = 0.10;
+export const STAGE0_DEPOSIT_RATIO = 0.15;
+export const STAGE0_TAX_RATE = 0.05;
+export const STAGE0_PROCESSING_RATE = 0.10;
 export const STAGE_PROMOTE_THRESHOLD = 1_000_00;
 
 export const STAGE_MIN_WITHDRAW: Record<number, number> = {

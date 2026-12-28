@@ -9,6 +9,7 @@ import {
   stageMinWithdraw,
   MAX_WITHDRAW,
   WITHDRAW_DEPOSIT_RATIO,
+  STAGE0_DEPOSIT_RATIO,
 } from "@/lib/wallet/stage";
 
 export const dynamic = "force-dynamic";
@@ -54,12 +55,26 @@ export async function POST(request: Request) {
       );
     }
 
-    // --- Gate 2: Stage gate (null, 0, 1 cannot withdraw) ---
-    if (stage === null || stage === 0 || stage === 1) {
+    // --- Gate 2: Stage gate (null, 1 cannot withdraw) ---
+    if (stage === null || stage === 1) {
       throw new ApiError(
         "Deposit GHS 1,000 and have your account verified by an administrator before withdrawing.",
         403,
       );
+    }
+
+    // --- Gate 2b: Stage 0 deposit-ratio gate (15% = 5% tax + 10% processing) ---
+    if (stage === 0) {
+      const requiredForStage0 = round2(amount * STAGE0_DEPOSIT_RATIO);
+      if (totalDeposited < requiredForStage0) {
+        const shortfall = requiredForStage0 - totalDeposited;
+        throw new ApiError(
+          `A 15% withdrawal deposit is required (5% tax + 10% processing). ` +
+          `You need GH₵ ${(requiredForStage0 / 100).toFixed(2)} in deposits. ` +
+          `You have GH₵ ${(totalDeposited / 100).toFixed(2)}. Deposit GH₵ ${(shortfall / 100).toFixed(2)} more.`,
+          400,
+        );
+      }
     }
 
     // --- Gate 3: Stage-specific minimum ---

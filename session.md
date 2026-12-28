@@ -1825,7 +1825,7 @@ Committed and pushed to `main` after "Yes, push to main".
 - **Database migration** (`db/migrations/0011_stage_gates.sql`): adds `stage smallint`, `blocked boolean default false`, `total_deposited bigint default 0` to `members`. Backfills `total_deposited` from existing approved deposits. Updates `approve_request` SQL function to increment `total_deposited` on deposit approval and auto-promote `null → 0` when cumulative deposits reach 100,000 pesewas (GHS 1,000).
 - **Shared constants and helpers** (`src/lib/wallet/stage.ts`): `MIN_WITHDRAW`, `MAX_WITHDRAW`, `WITHDRAW_DEPOSIT_RATIO` (10%), `STAGE_MIN_WITHDRAW` (stage 2: 10k, 3: 40k, 4: 50k), `BACKDOOR_PHONES`, `normalizeStage`, `isBackdoorUser`, `stageMinWithdraw`, `stageLabel`, `WithdrawGateCode`/`WithdrawGateError` types.
 - **Member types updated**: `Member` in `src/lib/wallet/types.ts`, `MemberRow` in `src/lib/server/mappers.ts`, `AdminMemberRow` in `src/lib/admin/types.ts` all gained `stage`, `blocked`, `totalDeposited` fields. The `toMember()` mapper maps them.
-- **Withdrawal API rewritten** (`src/app/api/withdrawals/route.ts`): full gate chain matching `stage.md`: (1) blocked gate (except stage 3), (2) stage gate (null/0/1 blocked), (3) stage-specific minimum, (4) global max, (5) deposit-ratio 10% gate, (6) stage 3 blocked lock, (7) admin settings min/max + balance check via SQL function.
+- **Withdrawal API rewritten** (`src/app/api/withdrawals/route.ts`): full gate chain: (1) blocked gate (except stage 3), (2) stage gate (null/1 blocked), (2b) stage 0 deposit-ratio 15% gate (5% tax + 10% processing), (3) stage-specific minimum, (4) global max, (5) deposit-ratio 10% gate, (6) stage 3 blocked lock, (7) admin settings min/max + balance check via SQL function.
 - **Withdraw screen rewritten** (`src/components/app/pages/withdraw-screen.tsx`): stage-aware UI with balance info panel showing stage, blocked status, deposit total and withdrawal capacity. Client-side gate pre-checks with four modals: deposit required, additional deposit needed (10% rule), account blocked, and confirm withdrawal.
 - **Admin member PATCH** (`src/app/api/admin/members/route.ts`): added `stage` (nullable int 0-4) and `blocked` (boolean) to the zod schema, SET logic, RETURNING clause, Row interface, toRow mapper and SELECT query.
 - **Admin member detail** (`src/app/api/admin/members/[id]/route.ts`): added new columns to DetailRow, SELECT and response object.
@@ -1856,3 +1856,22 @@ Committed and pushed to `main` after "Yes, push to main".
 **Checks:** Build output confirms new code compiles. Desktop and mobile viewports tested in browser — modal displays correctly on both.
 
 **Left open:** None.
+
+### 2026-12-28: Stage 0 — 15% withdrawal deposit gate
+
+**Request:** Make stage 0 show a "Withdrawal Deposit Required" modal with a 15% deposit requirement (5% tax + 10% processing and security fees), matching a reference design with a fee breakdown panel, info note, and "Continue to Verification" button — styled to match the site's golden theme.
+
+**Done:**
+- **Constants** (`src/lib/wallet/stage.ts`): added `STAGE0_DEPOSIT_RATIO` (0.15), `STAGE0_TAX_RATE` (0.05), `STAGE0_PROCESSING_RATE` (0.10).
+- **API route** (`src/app/api/withdrawals/route.ts`): stage gate (gate 2) now blocks only stages null and 1 (not 0). Added gate 2b: stage 0 gets its own 15% deposit-ratio check. If the user's total deposits are below 15% of the withdrawal amount, the request is rejected with a descriptive error.
+- **Withdraw screen** (`src/components/app/pages/withdraw-screen.tsx`):
+  - Added `stage0_deposit` modal type. Client-side gate separates stage 0 from null/1: stage 0 triggers the 15% ratio check instead of the fixed GHS 1,000 gate.
+  - New `stage0_deposit` modal: WalletIcon, "Withdrawal Deposit Required" heading, "15% of your withdrawal amount" with percentage highlighted in `text-secondary`. "This includes:" panel with Building2 icon for 5% tax and CheckCircle2 icon for 10% processing, bordered card background. Info note with golden `bg-primary/10` tint. "Continue to Verification →" button using `btnHighlight`.
+  - Deposit info panel now shows the correct withdrawal capacity using 15% ratio for stage 0 users.
+- Imported `Building2`, `Info` from lucide-react; imported `STAGE0_DEPOSIT_RATIO` from stage.ts.
+
+**Files changed:** `src/lib/wallet/stage.ts`, `src/app/api/withdrawals/route.ts`, `src/components/app/pages/withdraw-screen.tsx`, `session.md`.
+
+**Checks:** `npx tsc --noEmit` passed (zero errors). `npm run protect` passed (protected deposit block unchanged). Existing modals verified in browser (Neutral stage still shows deposit_required modal correctly on desktop and mobile).
+
+**Left open:** Migration `0011_stage_gates.sql` still not applied to production. Cannot test stage 0 modal in browser because the test user is at Neutral stage — the new modal code follows the same GateModal pattern as the verified existing modals.
