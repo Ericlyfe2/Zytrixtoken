@@ -13,6 +13,7 @@ import {
   ChevronDown,
   CreditCard,
   Globe,
+  Flame,
   HandCoins,
   HeartPulse,
   Layers,
@@ -52,11 +53,13 @@ import { AuditSection } from "./sections/audit-section";
 import { AccessSection } from "./sections/access-section";
 import { HealthSection } from "./sections/health-section";
 import { SettingsSection } from "./sections/settings-section";
+import { StagesSection } from "./sections/stages-section";
 import "./admin.css";
 
 const NAV = [
   { value: "overview", label: "Overview", icon: LayoutDashboard, group: "Operations" },
   { value: "members", label: "Members", icon: Users, group: "Operations" },
+  { value: "stages", label: "Player stages", icon: Flame, group: "Operations" },
   { value: "wallet", label: "Wallet management", icon: Wallet, group: "Operations" },
   { value: "transactions", label: "Transactions", icon: ArrowLeftRight, group: "Operations" },
   { value: "deposits", label: "Deposits", icon: BadgeDollarSign, group: "Money" },
@@ -525,6 +528,7 @@ function AdminShellInner() {
               >
                 {section === "overview" ? <OverviewSection onOpen={openSection} /> : null}
                 {section === "members" ? <MembersSection initialMember={target} initialQuery={memberQuery} onOpenWallet={(id) => openSection("wallet", id)} /> : null}
+                {section === "stages" ? <StagesSection /> : null}
                 {section === "wallet" ? <WalletSection initialMember={target} /> : null}
                 {section === "transactions" ? <TransactionsSection onOpenMember={(id) => openSection("members", id)} /> : null}
                 {section === "deposits" ? <RequestsSection key="deposit" type="deposit" /> : null}

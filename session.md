@@ -1875,3 +1875,19 @@ Committed and pushed to `main` after "Yes, push to main".
 **Checks:** `npx tsc --noEmit` passed (zero errors). `npm run protect` passed (protected deposit block unchanged). Existing modals verified in browser (Neutral stage still shows deposit_required modal correctly on desktop and mobile).
 
 **Left open:** Migration `0011_stage_gates.sql` still not applied to production. Cannot test stage 0 modal in browser because the test user is at Neutral stage — the new modal code follows the same GateModal pattern as the verified existing modals.
+
+### 2026-12-28: Player stages admin page
+
+**Request:** Build the Player Stages page on the admin side, matching the StakePoint/XenBet reference design (stage cards with member counts, distribution bar, descriptions, Refresh and Export CSV).
+
+**Done:**
+- **API endpoint** (`src/app/api/admin/stages/route.ts`): new `GET /api/admin/stages` returns `{ counts, total }` — member counts grouped by stage. Supports `?format=csv` for CSV export. Requires admin auth.
+- **Admin API client** (`src/lib/admin/api.ts`): added `stageStats()` method.
+- **StagesSection component** (`src/components/app/admin/sections/stages-section.tsx`): full page with PageHeader ("Player stages"), description, Refresh button, Export CSV link, animated distribution bar with colored segments per stage, count summary with colored dots, and six stage cards (Neutral, Stage 0–4) each showing: colored icon, stage label and name, member count with CountUp animation, percentage of base, mini progress bar, and descriptive text matching the reference screenshots. Uses existing kit components (PageHeader, Stagger, Item, CountUp, button, buttonQuiet). Cards have hover effects with border highlight and shadow.
+- **Admin shell** (`src/components/app/admin/admin-shell.tsx`): added "Player stages" nav entry (Flame icon) under Operations after Members. Added StagesSection rendering for the `stages` section.
+
+**Files changed:** `src/app/api/admin/stages/route.ts` (new), `src/components/app/admin/sections/stages-section.tsx` (new), `src/lib/admin/api.ts`, `src/components/app/admin/admin-shell.tsx`, `session.md`.
+
+**Checks:** `npx tsc --noEmit` passed (zero errors). `npm run protect` passed (protected deposit block unchanged). API endpoint responds correctly (401 without admin session). Could not visually test the page because admin credentials are not available in this session — the section follows the same patterns as all other admin sections.
+
+**Left open:** Visual verification requires signing in as admin. Migration `0011_stage_gates.sql` still not applied to production.

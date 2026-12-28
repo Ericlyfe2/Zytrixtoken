@@ -203,4 +203,6 @@ export const adminApi = {
     call<{ environment: string; checks: HealthCheck[]; failedAdminLogins24h: number; checkedAt: string }>(
       "/api/admin/health",
     ),
+
+  stageStats: () => call<{ counts: Record<string, number>; total: number }>("/api/admin/stages"),
 };
