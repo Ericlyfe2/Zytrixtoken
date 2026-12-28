@@ -100,7 +100,7 @@ export function StagesSection() {
     <div className="space-y-6">
       <PageHeader
         title="Player stages"
-        description="Every new account starts Neutral. A qualifying deposit auto-promotes to Stage 0 \u2014 every move after that is manual, one stage at a time."
+        description="Every new account starts Neutral. A qualifying deposit auto-promotes to Stage 0 — every move after that is manual, one stage at a time."
         actions={
           <div className="flex gap-2">
             <button type="button" onClick={load} className={cn(buttonQuiet, "gap-1.5")} disabled={loading}>

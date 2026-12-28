@@ -1891,3 +1891,19 @@ Committed and pushed to `main` after "Yes, push to main".
 **Checks:** `npx tsc --noEmit` passed (zero errors). `npm run protect` passed (protected deposit block unchanged). API endpoint responds correctly (401 without admin session). Could not visually test the page because admin credentials are not available in this session — the section follows the same patterns as all other admin sections.
 
 **Left open:** Visual verification requires signing in as admin. Migration `0011_stage_gates.sql` still not applied to production.
+
+### 2026-12-28: Player stages visual testing and em dash fix
+
+**Request:** Test the Player Stages admin page visually in the browser (user logged in as admin).
+
+**Done:**
+- Navigated to `/admin?section=stages` — initially showed "Something went wrong" error because the `stage` column did not exist in the database.
+- Ran `node scripts/db-migrate.mjs` — migration `0011_stage_gates.sql` was already applied (skipped). The error was that port 3001 had a stale compiled version.
+- Cleared `.next` and `node_modules/.cache` and restarted dev server — page loaded correctly on fresh compilation.
+- Verified all 6 stage cards render correctly: Neutral (8 members, 100%), Stage 0–4 (0 members each, 0%).
+- Verified distribution bar, colored dots, count summary row, Refresh button, and Export CSV link all work.
+- Fixed literal `\u2014` in PageHeader description — the original source had a backslash followed by `u2014` instead of the actual em dash character `—`. After cache clear, the em dash renders correctly.
+
+**Files changed:** `src/components/app/admin/sections/stages-section.tsx` (em dash fix), `session.md`.
+
+**Left open:** Commit `bc838b1` not yet pushed. The em dash fix is uncommitted.
