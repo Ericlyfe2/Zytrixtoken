@@ -111,7 +111,7 @@ export const adminApi = {
   stats: (range: number | { from: string; to: string } = 30) =>
     call<AdminStats>(`/api/admin/stats?${qs(typeof range === "number" ? { days: range } : range)}`),
 
-  members: (params: { q?: string; status?: string; sort?: string; page?: number; from?: string; to?: string }) =>
+  members: (params: { q?: string; status?: string; sort?: string; page?: number; from?: string; to?: string; stage?: string }) =>
     call<MemberListResponse>(`/api/admin/members?${qs(params)}`),
 
   transactions: (params: { type?: string; status?: string; q?: string; from?: string; to?: string; page?: number }) =>

@@ -1,10 +1,12 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { Download, Minus, RefreshCw } from "lucide-react";
+import { ArrowLeft, Download, Minus, RefreshCw, Search } from "lucide-react";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
-import { adminApi } from "@/lib/admin/api";
-import { CountUp, ErrorBox, Loading, PageHeader, Stagger, Item, button, buttonQuiet } from "../kit";
+import { adminApi, type MemberListResponse } from "@/lib/admin/api";
+import type { AdminMemberRow } from "@/lib/admin/types";
+import { formatDateTime, formatMoney } from "@/lib/wallet/format";
+import { Badge, CountUp, Empty, ErrorBox, Loading, Pager, PageHeader, Stagger, Item, TableWrap, Th, Td, button, buttonQuiet, input } from "../kit";
 
 const STAGES = [
   {
@@ -69,10 +71,17 @@ const STAGES = [
   },
 ] as const;
 
-export function StagesSection() {
+type StageEntry = (typeof STAGES)[number];
+
+interface Props {
+  onOpenMember?: (id: string) => void;
+}
+
+export function StagesSection({ onOpenMember }: Props) {
   const [data, setData] = useState<{ counts: Record<string, number>; total: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [drill, setDrill] = useState<StageEntry | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -92,6 +101,17 @@ export function StagesSection() {
 
   if (loading && !data) return <Loading />;
   if (error && !data) return <ErrorBox message={error} onRetry={load} />;
+
+  if (drill) {
+    return (
+      <StageDrillDown
+        stage={drill}
+        count={data?.counts[drill.key] ?? 0}
+        onBack={() => setDrill(null)}
+        onOpenMember={onOpenMember}
+      />
+    );
+  }
 
   const total = data?.total ?? 0;
   const counts = data?.counts ?? {};
@@ -150,7 +170,11 @@ export function StagesSection() {
           const pct = total > 0 ? ((count / total) * 100).toFixed(0) : "0";
           return (
             <Item key={s.key}>
-              <div className="group relative flex flex-col rounded-2xl border border-border bg-surface p-5 transition hover:border-primary/40 hover:shadow-lg">
+              <button
+                type="button"
+                onClick={() => setDrill(s)}
+                className="group relative flex w-full flex-col rounded-2xl border border-border bg-surface p-5 text-left transition hover:border-primary/40 hover:shadow-lg"
+              >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
                     <span className={cn("grid h-10 w-10 place-items-center rounded-full text-sm font-bold", s.iconBg, s.iconText)}>
@@ -182,11 +206,157 @@ export function StagesSection() {
                 </div>
 
                 <p className="mt-4 text-xs leading-relaxed text-text-muted">{s.desc}</p>
-              </div>
+              </button>
             </Item>
           );
         })}
       </Stagger>
     </div>
+  );
+}
+
+/* ── Stage drill-down: members in a single stage ── */
+
+function StageDrillDown({
+  stage,
+  count,
+  onBack,
+  onOpenMember,
+}: {
+  stage: StageEntry;
+  count: number;
+  onBack: () => void;
+  onOpenMember?: (id: string) => void;
+}) {
+  const [query, setQuery] = useState("");
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [data, setData] = useState<MemberListResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    const result = await adminApi.members({ q: search, stage: stage.key, page, sort: "recent" });
+    if (result.ok) setData(result.value);
+    else setError(result.error);
+    setLoading(false);
+  }, [search, stage.key, page]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const doSearch = () => {
+    setPage(1);
+    setSearch(query);
+  };
+
+  const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex items-center gap-4">
+        <button type="button" onClick={onBack} className={cn(buttonQuiet, "gap-1.5")}>
+          <ArrowLeft size={14} /> Back
+        </button>
+        <div className="flex items-center gap-3">
+          <span className={cn("grid h-10 w-10 place-items-center rounded-full text-sm font-bold", stage.iconBg, stage.iconText)}>
+            {stage.num === null ? <Minus size={16} /> : stage.num}
+          </span>
+          <div>
+            <p className="text-sm font-bold text-text">
+              {stage.label} {stage.num !== null && <span className="text-text-muted">· Stage {stage.num}</span>}
+              {stage.num === null && <span className="text-text-muted">· No stage</span>}
+            </p>
+            <p className="text-xs text-text-muted">{count} account{count !== 1 ? "s" : ""} in this stage</p>
+          </div>
+        </div>
+      </div>
+
+      {/* Search */}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          doSearch();
+        }}
+        className="flex gap-2"
+      >
+        <div className="relative flex-1">
+          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search username, phone, email or wallet ID…"
+            className={cn(input, "pl-9")}
+          />
+        </div>
+        <button type="submit" className={cn(button, "gap-1.5")}>
+          <Search size={14} /> Search
+        </button>
+      </form>
+
+      {/* Table */}
+      {loading && !data ? (
+        <Loading />
+      ) : error && !data ? (
+        <ErrorBox message={error} onRetry={load} />
+      ) : !data?.rows.length ? (
+        <Empty>No members in this stage{search ? ` matching "${search}"` : ""}.</Empty>
+      ) : (
+        <>
+          <TableWrap>
+            <thead>
+              <tr>
+                <Th>Player</Th>
+                <Th>Status</Th>
+                <Th className="text-right">Balance</Th>
+                <Th className="text-right">Deposits</Th>
+                <Th className="text-right">Withdrawals</Th>
+                <Th>Joined</Th>
+                <Th>Last active</Th>
+                <Th />
+              </tr>
+            </thead>
+            <tbody>
+              {data.rows.map((m) => (
+                <MemberRow key={m.id} member={m} onOpen={onOpenMember} />
+              ))}
+            </tbody>
+          </TableWrap>
+          <Pager page={data.page} pages={pages} total={data.total} noun="member" onPage={setPage} />
+        </>
+      )}
+    </div>
+  );
+}
+
+function MemberRow({ member: m, onOpen }: { member: AdminMemberRow; onOpen?: (id: string) => void }) {
+  return (
+    <tr className="border-t border-border transition hover:bg-surface-soft/50">
+      <Td>
+        <div className="min-w-[140px]">
+          <p className="font-semibold text-text">{m.username}</p>
+          <p className="text-xs text-text-muted">{m.phone}</p>
+          <p className="font-mono text-[0.65rem] text-text-muted">{m.walletId}</p>
+        </div>
+      </Td>
+      <Td>
+        <Badge tone={m.status === "active" ? "good" : "bad"}>{m.status}</Badge>
+      </Td>
+      <Td className="text-right font-mono">{formatMoney(m.balance)}</Td>
+      <Td className="text-right font-mono">{formatMoney(m.depositsTotal)}</Td>
+      <Td className="text-right font-mono">{formatMoney(m.withdrawalsTotal)}</Td>
+      <Td className="whitespace-nowrap text-xs">{formatDateTime(m.createdAt)}</Td>
+      <Td className="whitespace-nowrap text-xs">{m.lastLoginAt ? formatDateTime(m.lastLoginAt) : "—"}</Td>
+      <Td>
+        <button type="button" onClick={() => onOpen?.(m.id)} className={cn(buttonQuiet, "gap-1 text-xs")}>
+          Manage <span aria-hidden="true">&rarr;</span>
+        </button>
+      </Td>
+    </tr>
   );
 }

@@ -528,7 +528,7 @@ function AdminShellInner() {
               >
                 {section === "overview" ? <OverviewSection onOpen={openSection} /> : null}
                 {section === "members" ? <MembersSection initialMember={target} initialQuery={memberQuery} onOpenWallet={(id) => openSection("wallet", id)} /> : null}
-                {section === "stages" ? <StagesSection /> : null}
+                {section === "stages" ? <StagesSection onOpenMember={(id) => openSection("members", id)} /> : null}
                 {section === "wallet" ? <WalletSection initialMember={target} /> : null}
                 {section === "transactions" ? <TransactionsSection onOpenMember={(id) => openSection("members", id)} /> : null}
                 {section === "deposits" ? <RequestsSection key="deposit" type="deposit" /> : null}

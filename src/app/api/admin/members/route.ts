@@ -94,12 +94,20 @@ export async function GET(request: Request) {
     const page = Math.max(1, Math.min(2000, Number(url.searchParams.get("page") ?? 1) || 1));
     const like = term ? `%${term}%` : "";
     const filter = status === "active" || status === "suspended" ? status : "all";
+    const stageParam = url.searchParams.get("stage");
+    let stageClause = "";
+    if (stageParam === "null") {
+      stageClause = " and m.stage is null";
+    } else if (stageParam !== null) {
+      const n = Number(stageParam);
+      if (Number.isInteger(n) && n >= 0 && n <= 4) stageClause = ` and m.stage = ${n}`;
+    }
 
     const filters = [like, filter, dateParam(url.searchParams.get("from")), dateParam(url.searchParams.get("to"))];
 
     if (url.searchParams.get("format") === "csv") {
       // Only account and money columns. Hashes, auth ids and notes are never exported.
-      const all = await query<Row>(`${SELECT} order by ${sort} limit 10000`, filters);
+      const all = await query<Row>(`${SELECT}${stageClause} order by ${sort} limit 10000`, filters);
       return csvResponse(
         "zytrixtoken-members.csv",
         ["Username", "Phone", "Email", "Wallet ID", "Status", "Role", "Balance GHS", "Approved deposits GHS", "Approved withdrawals GHS", "Joined (UTC)"],
@@ -110,12 +118,12 @@ export async function GET(request: Request) {
       );
     }
 
-    const rows = await query<Row>(`${SELECT} order by ${sort} limit $5 offset $6`, [
+    const rows = await query<Row>(`${SELECT}${stageClause} order by ${sort} limit $5 offset $6`, [
       ...filters,
       PAGE_SIZE,
       (page - 1) * PAGE_SIZE,
     ]);
-    const counted = await query<{ count: string }>(`select count(*)::text as count from (${SELECT}) t`, filters);
+    const counted = await query<{ count: string }>(`select count(*)::text as count from (${SELECT}${stageClause}) t`, filters);
 
     return Response.json({
       rows: rows.map(toRow),

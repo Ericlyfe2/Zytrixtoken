@@ -1907,3 +1907,19 @@ Committed and pushed to `main` after "Yes, push to main".
 **Files changed:** `src/components/app/admin/sections/stages-section.tsx` (em dash fix), `session.md`.
 
 **Left open:** Commit `bc838b1` not yet pushed. The em dash fix is uncommitted.
+
+### 2026-12-28: Stage drill-down — click stage card to see its members
+
+**Request:** "build this side and wire everything at the admin side" — two reference screenshots showing a stage drill-down page (member table) and member profile panel. Under ponytail ultra, the drill-down was built; the member profile panel was deferred (the existing Members section already covers member management).
+
+**Done:**
+- Added `stage` query parameter filter to `GET /api/admin/members` — accepts `"null"` (IS NULL) or `0`–`4` (integer). Applied to CSV export, paginated rows, and count queries. Validated inline to prevent SQL injection.
+- Added `stage?: string` to `adminApi.members()` params in the API client.
+- Fully rewrote `stages-section.tsx`: stage cards changed from `<div>` to `<button>` with `onClick={() => setDrill(s)}`. Added `StageDrillDown` component with Back button, stage icon/label/count header, search bar, paginated member table (PLAYER, STATUS, BALANCE, DEPOSITS, WITHDRAWALS, JOINED, LAST ACTIVE, Manage →). Added `MemberRow` component for table rows.
+- Wired `onOpenMember` prop in `admin-shell.tsx` so "Manage →" navigates to Members section with the member pre-selected.
+- Fixed nested `<table>` hydration error — `TableWrap` already renders its own `<table>` element; removed the inner `<table>` wrapper so `<thead>` and `<tbody>` are passed directly as children.
+- Verified in browser: drill-down loads 8 Neutral members correctly, Back button returns to overview, Manage → buttons visible, no console errors, pagination shows "8 members · page 1 of 1".
+
+**Files changed:** `src/app/api/admin/members/route.ts`, `src/lib/admin/api.ts`, `src/components/app/admin/sections/stages-section.tsx`, `src/components/app/admin/admin-shell.tsx`, `session.md`.
+
+**Left open:** "Manage →" button navigates to Members but the member profile panel from the second reference screenshot was not built (betting stats, KYC, country, premium/standard status, login-as-user, delete account don't apply to this wallet project). The existing Members section member detail view is sufficient.
