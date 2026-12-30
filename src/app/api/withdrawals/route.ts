@@ -58,7 +58,7 @@ export async function POST(request: Request) {
     // --- Gate 2: Stage gate (null, 1 cannot withdraw) ---
     if (stage === null || stage === 1) {
       throw new ApiError(
-        "Deposit GHS 1,000 and have your account verified by an administrator before withdrawing.",
+        "Deposit GHS 600 and have your account verified by an administrator before withdrawing.",
         403,
       );
     }

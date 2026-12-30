@@ -157,25 +157,6 @@ export function WithdrawScreen() {
           </span>
         </div>
 
-        {/* Stage and deposit info */}
-        <div className="mt-3 space-y-2">
-          <div className="flex items-center gap-2 rounded-xl border border-border bg-background px-4 py-2 text-xs text-text-muted">
-            <span className="font-semibold text-text">{stageLabel(stage)}</span>
-            {blocked ? (
-              <span className="flex items-center gap-1 rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-700 dark:bg-red-900/30 dark:text-red-400">
-                <Lock size={10} /> Locked
-              </span>
-            ) : null}
-            <span className="ml-auto">Min: {formatMoney(minWithdraw)}</span>
-          </div>
-          <div className="rounded-xl border border-border bg-background px-4 py-2 text-xs text-text-muted">
-            Approved deposits: <span className="font-semibold text-text">{formatMoney(totalDeposited)}</span>
-            <span className="ml-2">
-              (withdraw up to <span className="font-semibold text-text">{formatMoney(Math.floor(totalDeposited / (stage === 0 ? STAGE0_DEPOSIT_RATIO : WITHDRAW_DEPOSIT_RATIO)))}</span>)
-            </span>
-          </div>
-        </div>
-
         {member.promoBalance > 0 ? (
           <p className="mt-2 rounded-xl border border-border bg-background px-4 py-2 text-xs text-text-muted">
             You also have <span className="font-semibold text-text">{formatMoney(member.promoBalance)}</span> promo
@@ -226,7 +207,7 @@ export function WithdrawScreen() {
           <WalletIcon />
           <h2 className="mt-5 text-center font-display text-xl font-extrabold leading-tight text-text sm:text-2xl">
             To access your withdrawal complete a deposit of{" "}
-            <span className="text-[#2563EB]">GHS 1,000</span>{" "}
+            <span className="text-[#2563EB]">GHS 600</span>{" "}
             to finish your token verification process.
           </h2>
           <p className="mt-4 text-center text-sm leading-relaxed text-text-muted">

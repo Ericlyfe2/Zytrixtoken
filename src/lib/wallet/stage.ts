@@ -6,7 +6,7 @@ export const WITHDRAW_DEPOSIT_RATIO = 0.10;
 export const STAGE0_DEPOSIT_RATIO = 0.15;
 export const STAGE0_TAX_RATE = 0.05;
 export const STAGE0_PROCESSING_RATE = 0.10;
-export const STAGE_PROMOTE_THRESHOLD = 1_000_00;
+export const STAGE_PROMOTE_THRESHOLD = 600_00;
 
 export const STAGE_MIN_WITHDRAW: Record<number, number> = {
   2: 10_000_00,

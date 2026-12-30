@@ -17,7 +17,7 @@ const STAGES = [
     ring: "ring-neutral-400/30",
     iconBg: "bg-neutral-200 dark:bg-neutral-700",
     iconText: "text-neutral-600 dark:text-neutral-300",
-    desc: 'Default for every new signup. Any withdrawal attempt shows the "Deposit requirement" popup (needs GHS 600 deposited). Auto-promotes to Stage 0 the moment a single approved deposit hits GHS 1,000.',
+    desc: 'Default for every new signup. Any withdrawal attempt shows the "Deposit requirement" popup (needs GHS 600 deposited). Auto-promotes to Stage 0 the moment a single approved deposit hits GHS 600.',
   },
   {
     key: "0",
@@ -37,7 +37,7 @@ const STAGES = [
     ring: "ring-blue-500/30",
     iconBg: "bg-blue-500",
     iconText: "text-white",
-    desc: 'Manual — admin promotes from Stage 0. Still gated behind the "Deposit requirement" popup (GHS 1,000). Min withdrawal GHS 550.',
+    desc: 'Manual — admin promotes from Stage 0. Still gated behind the "Deposit requirement" popup (GHS 600). Min withdrawal GHS 550.',
   },
   {
     key: "2",
