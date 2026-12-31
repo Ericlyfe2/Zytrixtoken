@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, MotionConfig, motion, useAnimationControls } from "framer-motion";
@@ -30,6 +30,17 @@ export function AdminLogin() {
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // An administrator who is already signed in goes straight to the console.
+  useEffect(() => {
+    let alive = true;
+    void adminLoginApi.session().then((result) => {
+      if (alive && result.ok) router.replace("/admin");
+    });
+    return () => {
+      alive = false;
+    };
+  }, [router]);
 
   function fail(message: string) {
     setError(message);

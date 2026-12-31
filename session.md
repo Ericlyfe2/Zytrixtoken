@@ -1999,3 +1999,17 @@ Committed and pushed to `main` after "Yes, push to main".
 **Checks:** Full stage transition matrix: 6/6 stages pass at API level, 5/6 confirmed at UI level.
 
 **Left open:** Pre-existing lint warnings in `stages-section.tsx` (`react-hooks/set-state-in-effect`) remain; these are not related to the stage gate feature. ericlyfe2 at Neutral stage.
+
+### 2026-12-31 — Admin sign-in page opens the console when already signed in
+
+**Request:** Signing in at `/admin/login` with correct admin details should open the admin console, without typing `/admin` in the address bar.
+
+**Found:** The redirect after a successful sign-in already worked, locally and on zytrixtoken.vercel.app (checked with a stubbed sign-in response, no real password). `/admin/login` never checked for an existing session, so an administrator who was already signed in saw the form again and had to type `/admin`. The owner's report of the redirect failing right after a sign-in was not reproduced.
+
+**Done:** `AdminLogin` now asks `/api/admin/session` when it opens and goes to `/admin` if the session is a valid administrator, the same way `/auth/login` does.
+
+**Files changed:** `src/components/app/admin/admin-login.tsx`, `session.md`.
+
+**Checks:** `npx tsc --noEmit`, ESLint on the changed file and `npm run build` (protected block unchanged) passed. On the production build (`next start`, port 3100): signed in, `/admin/login` opens the console; signed out (stubbed 401), the form stays with no error; after a stubbed sign-in, the console opens. Not tested with a real password.
+
+**Left open:** Not committed or deployed. `public/sw.js` serves `/_next/static` cache-first, and dev chunk names do not change, so `npm run dev` can run old code after an edit; this is the likely cause of the "stale Turbopack" trouble in earlier entries. Production file names change with their content, so it is not affected.
