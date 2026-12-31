@@ -7,7 +7,7 @@ import type { AdminData, AppData, DepositPackage, Result, Settings, Ticket, Wall
 
 async function call<T>(url: string, init?: RequestInit): Promise<Result<T>> {
   try {
-    const response = await fetch(url, init);
+    const response = await fetch(url, { cache: "no-store", ...init });
     let body: unknown = null;
     try {
       body = await response.json();

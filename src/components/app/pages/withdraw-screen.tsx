@@ -32,12 +32,19 @@ export function WithdrawScreen() {
   const [done, setDone] = useState<WalletRequest | null>(null);
   const [modal, setModal] = useState<ModalKind>(null);
 
+  // Re-fetch member data when the tab gains focus so admin stage changes show immediately
+  useEffect(() => {
+    const onFocus = () => void refresh();
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [refresh]);
+
   const stage = normalizeStage(member.stage);
   const blocked = member.blocked;
   const totalDeposited = member.totalDeposited;
   const minWithdraw = stageMinWithdraw(stage, member.phone);
 
-  function trySubmit(e: React.FormEvent) {
+  async function trySubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
     const pesewas = parseCedis(amount);
@@ -46,40 +53,49 @@ export function WithdrawScreen() {
       return;
     }
 
+    // Fetch fresh member data so admin stage changes are reflected immediately
+    const fresh = await api.me();
+    if (fresh.ok) void refresh();
+    const m = fresh.ok ? fresh.value.member : member;
+    const curStage = normalizeStage(m.stage);
+    const curBlocked = m.blocked;
+    const curDeposited = m.totalDeposited;
+    const curMinWithdraw = stageMinWithdraw(curStage, m.phone);
+
     // Client-side gates (server is authoritative; these give better UX)
-    if (blocked && stage !== 3) {
+    if (curBlocked && curStage !== 3) {
       setModal("account_blocked");
       return;
     }
-    if (stage === null || stage === 1) {
+    if (curStage === null || curStage === 1) {
       setModal("deposit_required");
       return;
     }
-    if (stage === 0) {
+    if (curStage === 0) {
       const requiredForStage0 = Math.round(pesewas * STAGE0_DEPOSIT_RATIO);
-      if (totalDeposited < requiredForStage0) {
+      if (curDeposited < requiredForStage0) {
         setModal("stage0_deposit");
         return;
       }
     }
-    const requiredDeposit = Math.round(pesewas * WITHDRAW_DEPOSIT_RATIO);
-    if (totalDeposited < requiredDeposit) {
-      setModal("deposit_ratio");
-      return;
-    }
-    if (blocked) {
-      setModal("account_blocked");
-      return;
-    }
-    if (pesewas < minWithdraw) {
-      setError(`The minimum withdrawal at ${stageLabel(stage)} is ${formatMoney(minWithdraw)}.`);
+    if (pesewas < curMinWithdraw) {
+      setError(`The minimum withdrawal at ${stageLabel(curStage)} is ${formatMoney(curMinWithdraw)}.`);
       return;
     }
     if (pesewas > MAX_WITHDRAW) {
       setError(`The maximum withdrawal per request is ${formatMoney(MAX_WITHDRAW)}.`);
       return;
     }
-    if (pesewas > member.balance) {
+    const requiredDeposit = Math.round(pesewas * WITHDRAW_DEPOSIT_RATIO);
+    if (curDeposited < requiredDeposit) {
+      setModal("deposit_ratio");
+      return;
+    }
+    if (curBlocked) {
+      setModal("account_blocked");
+      return;
+    }
+    if (pesewas > m.balance) {
       setError("That is more than your available balance.");
       return;
     }

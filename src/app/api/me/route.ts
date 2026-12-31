@@ -12,6 +12,8 @@ export async function GET() {
     const member = await memberRow();
     // Signed in, but no wallet row yet: the browser finishes setup at /api/profile.
     if (!member) return Response.json({ needsProfile: true }, { status: 409 });
-    return Response.json(await memberData(member));
+    return Response.json(await memberData(member), {
+      headers: { "Cache-Control": "no-store, no-cache, must-revalidate", "Pragma": "no-cache" },
+    });
   });
 }
