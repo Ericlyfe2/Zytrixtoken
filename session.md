@@ -2013,3 +2013,23 @@ Committed and pushed to `main` after "Yes, push to main".
 **Checks:** `npx tsc --noEmit`, ESLint on the changed file and `npm run build` (protected block unchanged) passed. On the production build (`next start`, port 3100): signed in, `/admin/login` opens the console; signed out (stubbed 401), the form stays with no error; after a stubbed sign-in, the console opens. Not tested with a real password.
 
 **Left open:** Not committed or deployed. `public/sw.js` serves `/_next/static` cache-first, and dev chunk names do not change, so `npm run dev` can run old code after an edit; this is the likely cause of the "stale Turbopack" trouble in earlier entries. Production file names change with their content, so it is not affected.
+
+### 2027-01-02 — Remove 4-digit secret code from account creation and deposits
+
+**Request:** Remove the "4-digit secret code" field shown during account registration.
+
+**What was done:**
+- Removed the PinInput component and the secret-code Field from the signup form in `auth-portal.tsx`.
+- Removed `pin` from the `createProfile` API call and type in `client.ts`.
+- Removed pin validation, `hashPin` import, and the `pin_hash` column from the INSERT in `profile/route.ts`.
+- Made `pin_hash` nullable via migration `db/migrations/0012_drop_pin_required.sql` (`alter table members alter column pin_hash drop not null`). Migration applied to production.
+- Removed the secret-code field from the deposit form in `deposit-screen.tsx` and the pin from `submitDeposit` in `client.ts`.
+- Removed all pin verification, pin rate-limiting, and related imports from `deposits/route.ts`.
+- Updated `pin_hash` type to `string | null` in `mappers.ts`.
+- Deleted the now-unused `secret-code-input.tsx` component.
+
+**Files changed:** `db/migrations/0012_drop_pin_required.sql` (new), `src/components/auth/auth-portal.tsx`, `src/app/api/profile/route.ts`, `src/app/api/deposits/route.ts`, `src/components/app/pages/deposit-screen.tsx`, `src/lib/api/client.ts`, `src/lib/server/mappers.ts`, `session.md`. Deleted: `src/components/app/secret-code-input.tsx`.
+
+**Checks:** `tsc --noEmit` clean, `npm run build` passes (protected block unchanged). Migration applied.
+
+**Left open:** `src/lib/server/pin.ts` and `validatePin` in `validate.ts` are now dead code (no remaining callers in production paths) but were not deleted. Existing `pin_hash` values in the DB are preserved but never checked. The `rate_events` rows keyed `pin:<id>` will age out naturally.

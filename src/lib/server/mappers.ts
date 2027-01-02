@@ -11,7 +11,7 @@ export interface MemberRow {
   wallet_id: string;
   balance: number;
   promo_balance?: number;
-  pin_hash: string;
+  pin_hash: string | null;
   role: "member" | "admin";
   notif_read_at: Date | null;
   created_at: Date;

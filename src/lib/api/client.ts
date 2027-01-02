@@ -40,7 +40,7 @@ export const api = {
   me: () => call<AppData>("/api/me"),
 
   /** Creates the wallet row for the signed-in Neon Auth user. */
-  createProfile: (input: { username: string; phone: string; pin: string; password?: string }) =>
+  createProfile: (input: { username: string; phone: string; password?: string }) =>
     call<AppData>("/api/profile", json(input)),
 
   /** Signs a member or administrator in by phone number or username; the server finds the email. */
@@ -53,11 +53,10 @@ export const api = {
 
   markNotificationsRead: () => call<{ ok: true }>("/api/me/notifications", json({})),
 
-  submitDeposit: (input: { packageId: string; tokenNumber: string; pin: string; phone: string; screenshot: File }) => {
+  submitDeposit: (input: { packageId: string; tokenNumber: string; phone: string; screenshot: File }) => {
     const form = new FormData();
     form.set("packageId", input.packageId);
     form.set("tokenNumber", input.tokenNumber);
-    form.set("pin", input.pin);
     form.set("phone", input.phone);
     form.set("screenshot", input.screenshot, "screenshot.jpg");
     return call<WalletRequest>("/api/deposits", { method: "POST", body: form });

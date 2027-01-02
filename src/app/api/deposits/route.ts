@@ -4,15 +4,14 @@ import { query, queryOne } from "@/lib/server/db";
 import { readSettings } from "@/lib/server/data";
 import { requestRef, screenshotKey } from "@/lib/server/ids";
 import { toRequest, type PackageRow, type RequestRow } from "@/lib/server/mappers";
-import { verifyPin } from "@/lib/server/pin";
 import { putScreenshot } from "@/lib/server/storage";
-import { MAX_SCREENSHOT_BYTES, SCREENSHOT_TYPES, normalizePhone, normalizeToken, validatePin } from "@/lib/wallet/validate";
+import { MAX_SCREENSHOT_BYTES, SCREENSHOT_TYPES, normalizePhone, normalizeToken } from "@/lib/wallet/validate";
 
 export const dynamic = "force-dynamic";
 
 const MAX_DEPOSITS_PER_HOUR = 10;
 
-/** Submits a deposit: package, token number, secret code, phone, screenshot. */
+/** Submits a deposit: package, token number, phone, screenshot. */
 export async function POST(request: Request) {
   return route(async () => {
     const member = await requireMember();
@@ -22,9 +21,6 @@ export async function POST(request: Request) {
     if (member.status === "suspended") throw new ApiError("This account is suspended. Contact support.", 403);
     if (member.can_deposit === false) throw new ApiError("Deposits are turned off for this account. Contact support.", 403);
 
-    if ((await countRecent(`pin:${member.id}`, 15)) >= 5) {
-      throw new ApiError("Too many wrong secret codes. Wait 15 minutes and try again.", 429);
-    }
     if ((await countRecent(`deposit:${member.id}`, 60)) >= MAX_DEPOSITS_PER_HOUR) {
       throw new ApiError("You have sent many deposits this hour. Try again later.", 429);
     }
@@ -32,7 +28,6 @@ export async function POST(request: Request) {
     const form = await request.formData();
     const packageId = str(form.get("packageId"));
     const token = normalizeToken(str(form.get("tokenNumber")));
-    const pin = str(form.get("pin"));
     const phone = normalizePhone(str(form.get("phone")));
     const file = form.get("screenshot");
 
@@ -50,17 +45,11 @@ export async function POST(request: Request) {
     const creditAmount = pkg.credit_amount;
     const promoCredit = creditAmount - payAmount;
     if (!token) throw new ApiError("The token number must be exactly 12 letters or digits.");
-    const pinError = validatePin(pin);
-    if (pinError) throw new ApiError(pinError);
     if (!phone) throw new ApiError("Enter the 10-digit phone number you paid with.");
     if (!(file instanceof File) || file.size === 0) throw new ApiError("Attach a screenshot of your payment.");
     if (!SCREENSHOT_TYPES.includes(file.type)) throw new ApiError("Choose a JPG, PNG or WEBP picture.");
     if (file.size > MAX_SCREENSHOT_BYTES) throw new ApiError("That picture is larger than 5MB. Choose a smaller one.");
 
-    if (!verifyPin(pin, member.pin_hash)) {
-      await recordEvent(`pin:${member.id}`);
-      throw new ApiError("That secret code is not correct.");
-    }
 
     let row: RequestRow | null = null;
     try {

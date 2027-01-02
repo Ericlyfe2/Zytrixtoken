@@ -1,9 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowDownToLine, CheckCircle2, FileText, Lock, Phone, ShieldCheck, UploadCloud, X } from "lucide-react";
+import { ArrowDownToLine, CheckCircle2, FileText, Phone, ShieldCheck, UploadCloud, X } from "lucide-react";
 import { btnGhost, btnHighlight, Eyebrow, Field, FormMessage, HeroCard, inputClass, Panel, withIcon } from "@/components/app/ui";
-import { SecretCodeInput } from "@/components/app/secret-code-input";
 import { useUser } from "@/components/app/user-shell";
 import { cn } from "@/lib/utils";
 import { api } from "@/lib/api/client";
@@ -21,7 +20,6 @@ export function DepositScreen() {
 
   const [packageId, setPackageId] = useState("");
   const [token, setToken] = useState("");
-  const [pin, setPin] = useState("");
   const [phone, setPhone] = useState(member.phone);
   const [shot, setShot] = useState<PreparedScreenshot | null>(null);
   const [shotName, setShotName] = useState("");
@@ -57,7 +55,7 @@ export function DepositScreen() {
       return;
     }
     setPending(true);
-    const result = await api.submitDeposit({ packageId, tokenNumber: token, pin, phone, screenshot: shot.file });
+    const result = await api.submitDeposit({ packageId, tokenNumber: token, phone, screenshot: shot.file });
     setPending(false);
     if (!result.ok) {
       setError(result.error);
@@ -66,7 +64,6 @@ export function DepositScreen() {
     setDone(result.value);
     setPackageId("");
     setToken("");
-    setPin("");
     URL.revokeObjectURL(shot.previewUrl);
     setShot(null);
     setShotName("");
@@ -201,10 +198,6 @@ export function DepositScreen() {
               placeholder="Enter 12-character token number"
               className={cn(inputClass, withIcon, "font-mono tracking-wider")}
             />
-          </Field>
-
-          <Field label="4-digit secret code" icon={Lock} htmlFor="pin">
-            <SecretCodeInput value={pin} onChange={setPin} />
           </Field>
 
           <Field label="Phone used for payment" icon={Phone} htmlFor="phone">

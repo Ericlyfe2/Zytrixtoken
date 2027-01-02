@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ArrowRight, Eye, EyeOff, KeyRound, Lock, Mail, Phone, ShieldCheck, Sparkles, User } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, Lock, Mail, Phone, ShieldCheck, Sparkles, User } from "lucide-react";
 import { isAuthError } from "@neon/auth/next";
 import { AmbientBackground, MotionToggle, useBackgroundMotion } from "@/components/app/ambient-background";
 import { BrandLogo, LogoMark } from "@/components/app/brand";
@@ -11,7 +11,7 @@ import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { api } from "@/lib/api/client";
 import { authClient } from "@/lib/auth/client";
 import { cn } from "@/lib/utils";
-import { normalizePhone, validatePassword, validatePin, validateUsername } from "@/lib/wallet/validate";
+import { normalizePhone, validatePassword, validateUsername } from "@/lib/wallet/validate";
 
 type Mode = "signin" | "register";
 
@@ -37,37 +37,6 @@ function PasswordInput({ id, name, placeholder, autoComplete }: { id: string; na
   );
 }
 
-/** 4-digit secret code input (digits only) with a show/hide eye button on the right. */
-function PinInput() {
-  const [visible, setVisible] = useState(false);
-  return (
-    <>
-      <input
-        id="pin"
-        name="pin"
-        type={visible ? "text" : "password"}
-        inputMode="numeric"
-        autoComplete="off"
-        maxLength={4}
-        required
-        placeholder="••••"
-        onInput={(e) => {
-          e.currentTarget.value = e.currentTarget.value.replace(/\D/g, "");
-        }}
-        className={cn(inputClass, withIcon, "pr-12 tracking-[0.5em]")}
-      />
-      <button
-        type="button"
-        onClick={() => setVisible((v) => !v)}
-        aria-label={visible ? "Hide secret code" : "Show secret code"}
-        aria-pressed={visible}
-        className="absolute right-3 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-lg text-text-muted transition hover:text-text"
-      >
-        {visible ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
-      </button>
-    </>
-  );
-}
 
 function authMessage(error: unknown): string {
   if (isAuthError(error)) {
@@ -123,8 +92,6 @@ export function AuthPortal({ mode }: { mode: Mode }) {
       const passwordError = validatePassword(password);
       if (passwordError) return setError(passwordError);
       if (password !== String(form.get("confirm") ?? "")) return setError("The two passwords do not match.");
-      const pinError = validatePin(get("pin"));
-      if (pinError) return setError(pinError);
     }
 
     setPending(true);
@@ -140,7 +107,7 @@ export function AuthPortal({ mode }: { mode: Mode }) {
         destination = homeFor(result.value.role);
       } else if (register) {
         await authClient.signUp.email({ email, password, name: get("username") });
-        const profile = await api.createProfile({ username: get("username"), phone: get("phone"), pin: get("pin"), password });
+        const profile = await api.createProfile({ username: get("username"), phone: get("phone"), password });
         if (!profile.ok) {
           await authClient.signOut().catch(() => undefined);
           setError(profile.error);
@@ -226,9 +193,6 @@ export function AuthPortal({ mode }: { mode: Mode }) {
               <>
                 <Field label="Confirm password" icon={ShieldCheck} htmlFor="confirm">
                   <PasswordInput id="confirm" name="confirm" autoComplete="new-password" placeholder="Repeat password" />
-                </Field>
-                <Field label="4-digit secret code" icon={KeyRound} htmlFor="pin" hint="You will enter this code to confirm deposits. Do not share it.">
-                  <PinInput />
                 </Field>
               </>
             ) : null}
