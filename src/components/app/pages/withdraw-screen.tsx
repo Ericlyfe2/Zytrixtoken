@@ -210,8 +210,8 @@ export function WithdrawScreen() {
 
           {error ? <FormMessage tone="error">{error}</FormMessage> : null}
 
-          <button type="submit" disabled={pending} className={btnHighlight}>
-            {pending ? "Submitting…" : "Request withdrawal"}
+          <button type="submit" disabled={pending || member.balance < minWithdraw} className={btnHighlight}>
+            {pending ? "Submitting…" : member.balance < minWithdraw ? `Balance below minimum (${formatMoney(minWithdraw)})` : "Request withdrawal"}
           </button>
         </form>
       </Panel>
