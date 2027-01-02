@@ -2033,3 +2033,32 @@ Committed and pushed to `main` after "Yes, push to main".
 **Checks:** `tsc --noEmit` clean, `npm run build` passes (protected block unchanged). Migration applied.
 
 **Left open:** `src/lib/server/pin.ts` and `validatePin` in `validate.ts` are now dead code (no remaining callers in production paths) but were not deleted. Existing `pin_hash` values in the DB are preserved but never checked. The `rate_events` rows keyed `pin:<id>` will age out naturally.
+
+### 2027-01-02 — Disable withdrawal button when balance below 550 GHS
+
+**Request:** Make the minimum withdrawal 550 GHS strict — disable the button when balance is insufficient.
+
+**What was done:** Changed the "Request withdrawal" button in `withdraw-screen.tsx` from `disabled={pending}` to `disabled={pending || member.balance < minWithdraw}`. Button text shows "Balance below minimum (GH₵ 550.00)" when balance is insufficient.
+
+**Files changed:** `src/components/app/pages/withdraw-screen.tsx`, `session.md`.
+
+**Checks:** `tsc --noEmit` clean, `npm run build` passes.
+
+### 2027-01-02 — Add per-deposit secret code field
+
+**Request:** Re-add a 4-digit secret code to the deposit form (not signup). The code is stored as plain text with the deposit request so the admin can see it as proof of identity when reviewing.
+
+**What was done:**
+- Created migration `db/migrations/0013_deposit_secret_code.sql`: `alter table requests add column secret_code text`. Applied to production.
+- Added a "4-digit secret code" field with show/hide eye toggle to the deposit form in `deposit-screen.tsx` (outside the protected block). Field is required, digits only, max 4.
+- Added `secretCode` to `submitDeposit` input type and form data in `client.ts`.
+- Added server-side validation (`/^\d{4}$/`) and INSERT of `secret_code` in `deposits/route.ts`.
+- Added `secret_code` to `RequestRow` interface and `secretCode` to `toRequest` mapper in `mappers.ts`.
+- Added `secretCode` to `WalletRequest` type in `types.ts`.
+- Added "Secret code" display in admin request detail modal in `requests-section.tsx` (shown only for deposits that have one).
+
+**Files changed:** `db/migrations/0013_deposit_secret_code.sql` (new), `src/components/app/pages/deposit-screen.tsx`, `src/lib/api/client.ts`, `src/app/api/deposits/route.ts`, `src/lib/server/mappers.ts`, `src/lib/wallet/types.ts`, `src/components/app/admin/sections/requests-section.tsx`, `session.md`.
+
+**Checks:** `tsc --noEmit` clean, `npm run build` passes. Migration applied. Tested deposit form UI (field renders, eye toggle works). Admin detail modal shows token number, screenshot button, and secret code when present.
+
+**Left open:** Old deposits have no secret_code (null) — the admin view correctly hides the field for those.
