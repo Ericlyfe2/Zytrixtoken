@@ -28,6 +28,7 @@ export async function POST(request: Request) {
     const form = await request.formData();
     const packageId = str(form.get("packageId"));
     const token = normalizeToken(str(form.get("tokenNumber")));
+    const secretCode = str(form.get("secretCode"));
     const phone = normalizePhone(str(form.get("phone")));
     const file = form.get("screenshot");
 
@@ -45,6 +46,7 @@ export async function POST(request: Request) {
     const creditAmount = pkg.credit_amount;
     const promoCredit = creditAmount - payAmount;
     if (!token) throw new ApiError("The token number must be exactly 12 letters or digits.");
+    if (!/^\d{4}$/.test(secretCode)) throw new ApiError("Enter your 4-digit secret code.");
     if (!phone) throw new ApiError("Enter the 10-digit phone number you paid with.");
     if (!(file instanceof File) || file.size === 0) throw new ApiError("Attach a screenshot of your payment.");
     if (!SCREENSHOT_TYPES.includes(file.type)) throw new ApiError("Choose a JPG, PNG or WEBP picture.");
@@ -56,10 +58,10 @@ export async function POST(request: Request) {
       row = await queryOne<RequestRow>(
         // The package values are snapshotted here. A later package edit never
         // changes a request that is already pending.
-        `insert into requests (ref, member_id, type, status, amount, credit, bonus, promo_credit, multiplier, phone, token_number)
-         values ($1, $2, 'deposit', 'pending', $3, $4, $5, $5, 1, $6, $7)
+        `insert into requests (ref, member_id, type, status, amount, credit, bonus, promo_credit, multiplier, phone, token_number, secret_code)
+         values ($1, $2, 'deposit', 'pending', $3, $4, $5, $5, 1, $6, $7, $8)
          returning *`,
-        [requestRef("DEP"), member.id, payAmount, creditAmount, promoCredit, phone, token],
+        [requestRef("DEP"), member.id, payAmount, creditAmount, promoCredit, phone, token, secretCode],
       );
     } catch (error) {
       if ((error as { code?: string }).code === "23505") {

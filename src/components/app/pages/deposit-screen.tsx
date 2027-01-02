@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowDownToLine, CheckCircle2, FileText, Phone, ShieldCheck, UploadCloud, X } from "lucide-react";
+import { ArrowDownToLine, CheckCircle2, Eye, EyeOff, FileText, KeyRound, Phone, ShieldCheck, UploadCloud, X } from "lucide-react";
 import { btnGhost, btnHighlight, Eyebrow, Field, FormMessage, HeroCard, inputClass, Panel, withIcon } from "@/components/app/ui";
 import { useUser } from "@/components/app/user-shell";
 import { cn } from "@/lib/utils";
@@ -20,6 +20,8 @@ export function DepositScreen() {
 
   const [packageId, setPackageId] = useState("");
   const [token, setToken] = useState("");
+  const [secretCode, setSecretCode] = useState("");
+  const [codeVisible, setCodeVisible] = useState(false);
   const [phone, setPhone] = useState(member.phone);
   const [shot, setShot] = useState<PreparedScreenshot | null>(null);
   const [shotName, setShotName] = useState("");
@@ -55,7 +57,7 @@ export function DepositScreen() {
       return;
     }
     setPending(true);
-    const result = await api.submitDeposit({ packageId, tokenNumber: token, phone, screenshot: shot.file });
+    const result = await api.submitDeposit({ packageId, tokenNumber: token, secretCode, phone, screenshot: shot.file });
     setPending(false);
     if (!result.ok) {
       setError(result.error);
@@ -64,6 +66,7 @@ export function DepositScreen() {
     setDone(result.value);
     setPackageId("");
     setToken("");
+    setSecretCode("");
     URL.revokeObjectURL(shot.previewUrl);
     setShot(null);
     setShotName("");
@@ -202,6 +205,30 @@ export function DepositScreen() {
 
           <Field label="Phone used for payment" icon={Phone} htmlFor="phone">
             <input id="phone" type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className={cn(inputClass, withIcon)} />
+          </Field>
+
+          <Field label="4-digit secret code" icon={KeyRound} htmlFor="secretCode" hint="You will enter this code to confirm deposits. Do not share it.">
+            <input
+              id="secretCode"
+              type={codeVisible ? "text" : "password"}
+              inputMode="numeric"
+              autoComplete="off"
+              maxLength={4}
+              required
+              placeholder="••••"
+              value={secretCode}
+              onChange={(e) => setSecretCode(e.target.value.replace(/\D/g, "").slice(0, 4))}
+              className={cn(inputClass, withIcon, "pr-12 tracking-[0.5em]")}
+            />
+            <button
+              type="button"
+              onClick={() => setCodeVisible((v) => !v)}
+              aria-label={codeVisible ? "Hide secret code" : "Show secret code"}
+              aria-pressed={codeVisible}
+              className="absolute right-3 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-lg text-text-muted transition hover:text-text"
+            >
+              {codeVisible ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+            </button>
           </Field>
 
           <div>

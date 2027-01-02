@@ -41,6 +41,7 @@ export interface RequestRow {
   token_number: string | null;
   network: string | null;
   screenshot_key: string | null;
+  secret_code: string | null;
   note: string | null;
   created_at: Date;
   decided_at: Date | null;
@@ -131,6 +132,7 @@ export function toRequest(row: RequestRow): WalletRequest {
     tokenNumber: row.token_number ?? undefined,
     network: row.network ?? undefined,
     hasScreenshot: Boolean(row.screenshot_key),
+    secretCode: row.secret_code ?? undefined,
     createdAt: new Date(row.created_at).toISOString(),
     decidedAt: iso(row.decided_at),
     note: row.note ?? undefined,

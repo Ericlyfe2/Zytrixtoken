@@ -53,10 +53,11 @@ export const api = {
 
   markNotificationsRead: () => call<{ ok: true }>("/api/me/notifications", json({})),
 
-  submitDeposit: (input: { packageId: string; tokenNumber: string; phone: string; screenshot: File }) => {
+  submitDeposit: (input: { packageId: string; tokenNumber: string; secretCode: string; phone: string; screenshot: File }) => {
     const form = new FormData();
     form.set("packageId", input.packageId);
     form.set("tokenNumber", input.tokenNumber);
+    form.set("secretCode", input.secretCode);
     form.set("phone", input.phone);
     form.set("screenshot", input.screenshot, "screenshot.jpg");
     return call<WalletRequest>("/api/deposits", { method: "POST", body: form });

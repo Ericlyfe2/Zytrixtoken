@@ -201,6 +201,7 @@ function RequestDetail({ row, onClose, onChanged }: { row: Row; onClose: () => v
           <Info label="Wallet ID" value={row.memberWallet} />
           <Info label={deposit ? "Paid from" : "Pay out to"} value={row.phone} />
           <Info label={deposit ? "Token number" : "Network"} value={deposit ? row.tokenNumber ?? "—" : row.network ?? "—"} />
+          {deposit && row.secretCode ? <Info label="Secret code" value={row.secretCode} /> : null}
           <Info label={deposit ? "Amount paid" : "Amount"} value={formatMoney(row.amount)} />
           {deposit ? <Info label={`Credit at ${formatRatio(row.multiplier)}`} value={formatMoney(row.credit)} /> : null}
           {deposit && row.promoCredit > 0 ? (

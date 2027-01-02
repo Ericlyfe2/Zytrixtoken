@@ -59,6 +59,8 @@ export interface WalletRequest {
   network?: string;
   /** True when a payment screenshot is stored. Admins load it through a signed URL. */
   hasScreenshot?: boolean;
+  /** 4-digit code the user entered with a deposit as proof of identity. */
+  secretCode?: string;
   createdAt: string;
   decidedAt?: string;
   note?: string;
